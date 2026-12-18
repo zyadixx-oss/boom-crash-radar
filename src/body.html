@@ -1,0 +1,200 @@
+<header class="top" dir="rtl" lang="ar">
+  <div class="top-in">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M16 16 L27 9" stroke="var(--zone)" stroke-width="2.5" stroke-linecap="round"/><path d="M5 21 h5 l2 -9 l3 14 l2 -5 h10" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"/></svg>
+      <h1>رادار الانفجار<small>Boom &amp; Crash · بيانات Deriv تك بتك</small></h1>
+    </div>
+    <nav class="tabs" aria-label="الأقسام">
+      <a href="#scanner" data-view="scanner">الماسح</a>
+      <a href="#analysis" data-view="analysis">التحليل</a>
+      <a href="#lab" data-view="lab">المختبر</a>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="conn" data-mode="connecting"><span class="dot"></span><span id="connText">جارٍ الاتصال…</span></span>
+      <button type="button" class="iconbtn" id="openDrawer" aria-label="التنبيهات والإعدادات">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span class="badge" id="alertBadge" hidden>0</span>
+      </button>
+      <button type="button" class="iconbtn" id="themeBtn" aria-label="تبديل المظهر" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="app" dir="rtl" lang="ar">
+  <div class="banner" id="banner" hidden>
+    <div class="banner-body"><span id="bannerText"></span>
+      <details id="diag" hidden><summary>تفاصيل محاولات الاتصال</summary><ul id="diagList"></ul></details></div>
+    <button type="button" class="btn zone" id="retry">إعادة الاتصال</button>
+  </div>
+
+  <!-- ===================== SCANNER ===================== -->
+  <section class="view" id="view-scanner">
+    <div class="view-head">
+      <div class="section-title"><h2>ماسح المؤشرات</h2><p>كل مؤشرات Boom و Crash في وقت واحد. البطاقة تُبرز المؤشر الذي دخل منطقة ساخنة، وتعرض كم مرّ منذ آخر انفجار مقارنة بالفواصل السابقة. اضغط أي بطاقة لفتح تحليله الكامل.</p></div>
+      <div class="ctl"><label for="scanSort">ترتيب البطاقات</label>
+        <select id="scanSort"><option value="prob">الأعلى احتمالاً حسب النموذج</option><option value="tss">الأطول انتظاراً (نسبة للفواصل)</option><option value="name">الاسم</option></select></div>
+    </div>
+    <div class="scan-grid" id="scanGrid"></div>
+  </section>
+
+  <!-- ===================== ANALYSIS ===================== -->
+  <section class="view" id="view-analysis" hidden>
+    <div class="controls">
+      <div class="ctl"><label for="symSel">المؤشر</label><select id="symSel"></select></div>
+      <div class="ctl"><label for="depth">عمق التاريخ</label>
+        <select id="depth"><option value="20000">20,000 تك (≈ 5.5 ساعة)</option><option value="50000">50,000 تك (≈ 14 ساعة)</option><option value="100000">100,000 تك (≈ 28 ساعة)</option><option value="200000">200,000 تك (≈ 2.3 يوم)</option></select></div>
+      <div class="ctl"><label for="horizon">نافذة ما قبل الانفجار</label>
+        <select id="horizon"><option value="10">10 تكات</option><option value="20">20 تك</option><option value="50">50 تك</option><option value="100">100 تك</option></select></div>
+      <div class="ctl"><label for="sens">حدّ كشف الانفجار</label>
+        <select id="sens"><option value="5">5× الحركة العادية</option><option value="8">8× الحركة العادية</option><option value="12">12× الحركة العادية</option><option value="20">20× الحركة العادية</option></select></div>
+      <div class="toolbar" style="margin-inline-start:auto">
+        <button type="button" class="btn" id="expSpikes">تصدير الانفجارات CSV</button>
+        <button type="button" class="btn" id="expTicks">تصدير التكات CSV</button>
+      </div>
+    </div>
+
+    <section class="kpis" aria-label="الحالة الآن">
+      <div class="kpi"><span class="lab">السعر الحالي · <span id="kSym" class="num"></span></span><span class="val" id="kPrice">—</span><span class="sub" id="kPriceSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">تكات منذ آخر انفجار</span><span class="val" id="kTss">—</span><div class="meter"><i id="kTssBar"></i></div><span class="sub" id="kTssSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">الانتظار المتبقي (وسيط)</span><span class="val" id="kRem">—</span><span class="sub" id="kRemSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab" id="kProbLab">احتمال انفجار خلال 20 تك</span><span class="val" id="kProb">—</span><span class="sub" id="kProbSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">حالة المنطقة الآن</span><span class="state" id="kState" data-s="none">—</span><div class="meter"><i id="kScoreBar"></i></div><span class="sub" id="kStateSub">&nbsp;</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>حركة السعر والمناطق قبل الانفجار</h2>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="نوع الرسم" id="modeSeg"><button type="button" data-mode="tick" aria-pressed="true">تك</button><button type="button" data-mode="60" aria-pressed="false">شموع 1د</button><button type="button" data-mode="300" aria-pressed="false">شموع 5د</button></div>
+          <div class="seg" role="group" aria-label="مدى العرض" id="rangeSeg"><button type="button" data-range="300" aria-pressed="false">5 د</button><button type="button" data-range="900" aria-pressed="true">15 د</button><button type="button" data-range="3600" aria-pressed="false">ساعة</button><button type="button" data-range="0" aria-pressed="false">الكل</button></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="sw line"></i>السعر</span>
+        <span><i class="sw" id="lgSpike"></i>انفجار مكتشف</span>
+        <span><i class="sw" style="background:color-mix(in srgb,var(--pre) 32%,transparent)"></i>النافذة التي سبقت كل انفجار فعلي</span>
+        <span><i class="sw" style="background:color-mix(in srgb,var(--zone) 55%,transparent)"></i>منطقة ساخنة حسب النموذج</span>
+      </div>
+      <div class="chart-wrap" dir="ltr"><div id="chart"></div><div class="loading" id="loading">جارٍ تحميل التكات…</div></div>
+      <div class="factors" id="factors" aria-live="polite"></div>
+    </section>
+
+    <div class="section-title"><h2>هل يقترب الانفجار كلما طال الانتظار؟</h2><p>هذا هو السؤال الأهم. إذا كان الانفجار «يستحق» بعد فترة طويلة، فسيرتفع خط الخطر يميناً. إذا كان المؤشر بلا ذاكرة، فسيبقى الخط حول 1× مهما طال الانتظار.</p></div>
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h3>خطر الانفجار في التك التالي حسب مدة الانتظار</h3></div>
+        <div class="figure scroll" dir="ltr" id="hazardFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الخطر الفعلي (1× = المتوسط)</span><span><i class="sw" style="background:color-mix(in srgb,var(--zone) 20%,transparent)"></i>نطاق الثقة 95%</span><span><i class="sw dash"></i>بلا ذاكرة</span></div>
+        <div class="verdict" id="hazardVerdict"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>منحنى البقاء: نسبة الفواصل التي تجاوزت كل مدة</h3></div>
+        <div class="figure scroll" dir="ltr" id="survFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--ink-2)"></i>فعلي</span><span><i class="sw dash" style="border-color:var(--zone)"></i>متوقع لعملية عشوائية بلا ذاكرة</span><span><i class="sw" style="background:var(--down);height:2px"></i>الآن</span></div>
+        <p class="muted small" id="survNote"></p>
+      </section>
+    </div>
+
+    <div class="section-title"><h2>ماذا يسبق الانفجار؟</h2><p>ستة مؤشرات تُقاس عند كل تك، ثم يُقارن ما كانت عليه قبل الانفجار مباشرة بما تكون عليه عادة.</p></div>
+    <div class="grid2 wide-start">
+      <section class="card">
+        <div class="card-head"><h3>بصمة ما قبل الانفجار</h3><p>القيمة في التك الذي سبق الانفجار، مقابل الأوقات العادية</p></div>
+        <div class="tbl-wrap"><table id="fpTable"><thead><tr><th>المؤشر</th><th>قبل الانفجار (وسيط)</th><th>الأوقات العادية</th><th>أقوى شريحة</th><th>خطرها</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>اختبار النموذج على بيانات لم يرها</h3><p id="testSub">يتعلّم من أول 70% ويُختبر على آخر 30%</p></div>
+        <div class="verdict" id="testVerdict"></div>
+        <dl class="stats" id="testStats"></dl>
+        <div class="grid2" style="gap:10px">
+          <div class="figure" dir="ltr" id="rocFig"></div>
+          <div class="figure" dir="ltr" id="calibFig"></div>
+        </div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="card-head"><h3>خطر الانفجار حسب كل مؤشر</h3><p>كل مؤشر مقسّم إلى خمس شرائح متساوية العدد. العمود = خطر الانفجار في التك التالي نسبة إلى المتوسط، والخط العمودي الرفيع = نطاق الثقة 95%. أي شريحة يعبر نطاقها خط 1× لا تختلف عن الصدفة. اللون البرتقالي فقط لما يصمد بعد تصحيح تعدد المقارنات (30 شريحة تعطي نتيجة أو اثنتين «دالة» بالصدفة).</p></div>
+      <div class="multiples" id="multiples" dir="ltr"></div>
+    </section>
+
+    <div class="section-title"><h2>اقتصاديات الانفجار</h2><p>كم يكسب السعر في الانفجار، وكم يخسر في الانحدار بين انفجارين، ومتى يحدث خلال اليوم.</p></div>
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h3>حجم الانفجار مقابل الانحدار</h3></div>
+        <dl class="stats" id="econStats"></dl>
+        <div class="figure" dir="ltr" id="sizeFig"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>معدل الانفجار حسب ساعة اليوم (UTC)</h3><p>1× = المتوسط. الخطوط الرفيعة نطاق ثقة 95%.</p></div>
+        <div class="figure scroll" dir="ltr" id="hourFig"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h3>سجل الانفجارات</h3><p>آخر 40 انفجاراً مع حالة المؤشرات في التك الذي سبقها</p></div>
+      <div class="tbl-wrap"><table id="logTable"><thead><tr><th>الوقت</th><th>الحجم</th><th>بعد (تك)</th><th>RSI</th><th>الزخم</th><th>احتمال النموذج</th><th>سبقته منطقة ساخنة</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </section>
+
+  <!-- ===================== LAB ===================== -->
+  <section class="view" id="view-lab" hidden>
+    <div class="section-title"><h2>مختبر الاستراتيجيات</h2><p>جرّب قاعدة دخول على تاريخ المؤشر، ثم قارن نتيجتها بـ 200 محاولة دخول عشوائية بنفس عدد الصفقات ونفس قواعد الخروج. إذا لم تتفوق القاعدة على معظم المحاولات العشوائية، فنتيجتها حظ وليست ميزة.</p></div>
+    <section class="card">
+      <div class="lab-form">
+        <div class="ctl"><label for="labSym">المؤشر</label><select id="labSym"></select></div>
+        <div class="ctl"><label for="labDir">اتجاه الصفقة</label><select id="labDir"><option value="spike">مع الانفجار (اصطياد الانفجار)</option><option value="drift">مع الانحدار (عكس الانفجار)</option></select></div>
+        <div class="ctl"><label for="labRule">قاعدة الدخول</label><select id="labRule"><option value="zone">عند المنطقة الساخنة</option><option value="tss">بعد انتظار طويل</option><option value="rsi">حسب RSI</option><option value="always">دائماً (فور انتهاء الصفقة السابقة)</option></select></div>
+        <div class="ctl" id="labTssWrap"><label for="labTss">انتظار أطول من (% من الفواصل)</label><input id="labTss" type="number" min="10" max="99" step="5" value="80"></div>
+        <div class="ctl" id="labRsiWrap" hidden><label for="labRsi">RSI</label><div style="display:flex;gap:6px"><select id="labRsiOp"><option value="<">أقل من</option><option value=">">أكبر من</option></select><input id="labRsi" type="number" min="1" max="99" value="30"></div></div>
+        <div class="ctl"><label for="labHold">أقصى مدة للصفقة (تك)</label><input id="labHold" type="number" min="1" max="5000" value="60"></div>
+        <div class="ctl"><label for="labStop">وقف الخسارة (نقاط، 0 = بدون)</label><input id="labStop" type="number" min="0" step="0.5" value="0"></div>
+        <div class="ctl"><label for="labCost">تكلفة كل صفقة (نقاط)</label><input id="labCost" type="number" min="0" step="0.05" value="0.1"></div>
+        <div class="ctl"><label for="labCool">انتظار بين الصفقات (تك)</label><input id="labCool" type="number" min="0" max="5000" value="0"></div>
+        <label class="check"><input type="checkbox" id="labOos" checked> خارج العينة فقط (آخر 30%)</label>
+        <button type="button" class="btn primary" id="labRun">تشغيل الاختبار</button>
+      </div>
+      <div class="progress" id="labProg" hidden><i></i></div>
+    </section>
+    <div id="labOut" class="view">
+      <p class="empty" id="labEmpty">اختر القاعدة ثم «تشغيل الاختبار». النتائج بوحدة نقاط المؤشر لكل وحدة، قبل الرافعة.</p>
+    </div>
+  </section>
+
+  <section class="card notes" aria-label="منهجية">
+    <h2 style="color:var(--ink)">كيف تقرأ هذا التحليل</h2>
+    <p><strong>المناطق الزرقاء</strong> هي التكات التي سبقت كل انفجار حدث فعلاً. <strong>المناطق البرتقالية</strong> هي الأوقات التي رفع فيها النموذج (انحدار لوجستي على ستة مؤشرات) احتمال الانفجار إلى أعلى 10% من قيمه.</p>
+    <p>مؤشرات Boom و Crash تولّدها Deriv بخوارزمية عشوائية بمتوسط معلن (انفجار كل N تك تقريباً). في عملية كهذه يكون احتمال الانفجار في كل تك ثابتاً ولا يزيده طول الانتظار. الموقع لا يفترض ذلك: يقيسه من البيانات، ويختبر كل ادعاء على بيانات لم يتعلّم منها، ويعرض النتيجة كما هي حتى لو كانت «لا ميزة».</p>
+    <p>اختبارات الدلالة مبنية على عدد الانفجارات الفعلية في التك التالي، لأن نوافذ «خلال 20 تك» المتداخلة تضخّم الثقة زيفاً. قيمة z بين −2 و +2 تعني أن الفرق يمكن تفسيره بالصدفة.</p>
+    <p>لأغراض تعليمية وبحثية فقط، وليس توصية تداول. تداول المؤشرات التركيبية بالرافعة عالي المخاطر.</p>
+  </section>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" dir="rtl" lang="ar" hidden aria-label="التنبيهات والإعدادات">
+  <div class="drawer-h"><h2>التنبيهات والإعدادات</h2><button type="button" class="btn" id="closeDrawer">إغلاق</button></div>
+  <fieldset>
+    <legend>متى أنبّهك</legend>
+    <label class="check"><input type="checkbox" id="alHot" checked> دخول أي مؤشر في المنطقة الساخنة</label>
+    <label class="check"><input type="checkbox" id="alSpike" checked> حدوث انفجار</label>
+    <label class="check"><input type="checkbox" id="alTss"> تجاوز الانتظار <input type="number" id="alTssPct" min="50" max="99" value="90" style="width:64px"> % من الفواصل</label>
+    <label class="check"><input type="checkbox" id="alOnlyCur"> المؤشر المفتوح في «التحليل» فقط</label>
+  </fieldset>
+  <fieldset>
+    <legend>كيف أنبّهك</legend>
+    <label class="check"><input type="checkbox" id="alSound"> صوت</label>
+    <label class="check"><input type="checkbox" id="alNotif"> إشعار المتصفح</label>
+    <p class="muted small" id="notifNote"></p>
+    <button type="button" class="btn" id="alTest">تجربة التنبيه</button>
+  </fieldset>
+  <fieldset>
+    <legend>الاتصال</legend>
+    <label for="wsUrl" class="muted small">عنوان WebSocket مخصص (اختياري، يُجرَّب أولاً)</label>
+    <input id="wsUrl" type="url" dir="ltr" placeholder="wss://ws.derivws.com/websockets/v3?app_id=1089" style="width:100%;font-family:var(--font-mono);font-size:.8rem">
+    <button type="button" class="btn" id="wsGo">اتصال</button>
+  </fieldset>
+  <div class="drawer-h"><h3>سجل التنبيهات</h3><button type="button" class="btn" id="clearLog">مسح</button></div>
+  <ul class="alog" id="alertLog"><li class="muted">لا توجد تنبيهات بعد.</li></ul>
+</aside>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>

@@ -1,0 +1,1550 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+<title>رادار Boom &amp; Crash</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600;700&display=swap">
+<style>
+/* Layout: trading-desk console. Sticky header with view tabs; Scanner = card grid of all indices;
+   Analysis = wide chart then evidence panels in 2-col grid; Lab = form + results. Stacks to one column on phones. */
+:root{
+  --bg:#EDF0F4; --surface:#FFFFFF; --surface-2:#F4F6F9; --ink:#132033; --ink-2:#2F4A6E; --muted:#5A6678; --line:#D6DCE5;
+  --zone:#C47A0A; --zone-soft:#F7E9CF; --up:#0C8A6B; --down:#CC4237; --pre:#4F6FA0; --band:#2F4A6E;
+  --font-display:"Readex Pro","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C131E; --surface:#131C2A; --surface-2:#18233A; --ink:#E5EBF3; --ink-2:#9DB8DE; --muted:#8C99AD; --line:#243247;
+  --zone:#EFA733; --zone-soft:#3A2E17; --up:#2FC29F; --down:#EE6A5E; --pre:#86A6DA; --band:#9DB8DE; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C131E; --surface:#131C2A; --surface-2:#18233A; --ink:#E5EBF3; --ink-2:#9DB8DE; --muted:#8C99AD; --line:#243247;
+  --zone:#EFA733; --zone-soft:#3A2E17; --up:#2FC29F; --down:#EE6A5E; --pre:#86A6DA; --band:#9DB8DE; color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--font-body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;font-weight:600}
+h1{font-size:1.2rem;letter-spacing:-.01em} h2{font-size:1.06rem} h3{font-size:.92rem}
+p{margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--zone);outline-offset:2px}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.muted{color:var(--muted)}
+.small{font-size:.82rem}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:1280px;margin:0 auto;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand svg{width:28px;height:28px;flex:none}
+.brand small{display:block;color:var(--muted);font-size:.74rem;font-family:var(--font-body);font-weight:400}
+.tabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+.tabs a{text-decoration:none;color:var(--muted);padding:5px 14px;border-radius:7px;font-weight:500;font-size:.9rem}
+.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.top-actions{margin-inline-start:auto;display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);font-size:.82rem;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pill[data-mode="live"] .dot{background:var(--up);box-shadow:0 0 0 3px color-mix(in srgb,var(--up) 25%,transparent)}
+.pill[data-mode="demo"] .dot{background:var(--zone)}
+@media (prefers-reduced-motion:no-preference){.pill[data-mode="live"] .dot{animation:blink 1.6s infinite}}
+@keyframes blink{50%{opacity:.35}}
+.iconbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:pointer}
+.iconbtn svg{width:18px;height:18px}
+.iconbtn .badge{position:absolute;top:-6px;inset-inline-end:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--zone);color:#1a1206;font-size:.7rem;font-family:var(--font-mono);display:flex;align-items:center;justify-content:center;padding:0 4px}
+
+.app{max-width:1280px;margin:0 auto;padding-block:16px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+.view{display:flex;flex-direction:column;gap:16px}
+.view-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+.view-head p{color:var(--muted);font-size:.88rem;max-width:70ch}
+
+.banner{border:1px solid color-mix(in srgb,var(--zone) 45%,var(--line));background:var(--zone-soft);border-radius:var(--r);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:.9rem}
+.banner-body{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 320px}
+.banner summary{cursor:pointer;font-size:.82rem;color:var(--muted)}
+.banner ul{margin:6px 0 0;padding-inline-start:18px;font-size:.78rem;color:var(--muted)}
+.banner li{text-align:left}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 14px;cursor:pointer;font-size:.88rem;white-space:nowrap}
+.btn:hover{border-color:var(--ink-2)}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn.zone{border-color:var(--zone)}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end}
+.ctl{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ctl>label,.ctl>span{font-size:.76rem;color:var(--muted);letter-spacing:.02em}
+select,input[type=number],input[type=url]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 8px;color:var(--ink)}
+input[type=number]{width:96px;font-family:var(--font-mono)}
+
+/* scanner */
+.scan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.scard{color:inherit;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:9px;cursor:pointer;text-align:start;position:relative;min-width:0}
+.scard:hover{border-color:var(--ink-2)}
+.scard[data-s="hot"]{border-color:var(--zone);box-shadow:inset 0 0 0 1px var(--zone)}
+.scard-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scard-h b{font-family:var(--font-mono);font-weight:500;direction:ltr}
+.kind{display:inline-block;width:8px;height:8px;border-radius:2px;margin-inline-end:6px}
+.scard .price{font-family:var(--font-mono);font-size:1.25rem;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.scard canvas{width:100%;height:56px;display:block}
+.srow{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;color:var(--muted)}
+.srow span:last-child{color:var(--ink)}
+.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{background:var(--zone-soft)}100%{background:var(--surface)}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.kpi{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.kpi .lab{font-size:.76rem;color:var(--muted)}
+.kpi .val{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:1.3rem;font-weight:500;direction:ltr;text-align:right}
+.kpi .sub{font-size:.78rem;color:var(--muted)}
+.meter{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--ink-2);width:0;transition:width .4s}
+.state{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 9px;font-weight:600;font-size:.86rem;white-space:nowrap}
+.state[data-s="normal"],.state[data-s="none"]{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.state[data-s="watch"]{background:var(--zone-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--zone) 50%,var(--line))}
+.state[data-s="hot"]{background:var(--zone);color:#1a1206;border:1px solid var(--zone)}
+.state svg{width:13px;height:13px}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px}
+.card-head p{font-size:.84rem;color:var(--muted);max-width:70ch}
+.section-title{display:flex;flex-direction:column;gap:4px;padding-top:6px}
+.section-title p{color:var(--muted);font-size:.88rem;max-width:80ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.78rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:10px;border-radius:2px;display:inline-block}
+.sw.line{height:2px;background:var(--ink-2)}
+.sw.dash{height:0;border-top:2px dashed var(--ink-2);background:none}
+.chart-wrap{position:relative;height:420px}
+#chart{position:absolute;inset:0}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);background:color-mix(in srgb,var(--surface) 80%,transparent);z-index:3;font-size:.9rem;text-align:center;padding:16px}
+.seg{display:inline-flex;gap:2px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{border:0;background:transparent;border-radius:6px;padding:3px 10px;cursor:pointer;font-size:.8rem;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.grid2.wide-start{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th{font-weight:500;color:var(--muted);text-align:right;font-size:.74rem;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--font-mono);font-variant-numeric:tabular-nums;direction:ltr;text-align:right;white-space:nowrap}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-family:var(--font-mono);font-size:.78rem;white-space:nowrap}
+.tag.hi{background:var(--zone-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--zone) 50%,var(--line))}
+.tag.lo{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+
+.verdict{border-radius:8px;padding:12px 14px;background:var(--surface-2);border:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.verdict[data-v="edge"]{background:var(--zone-soft);border-color:color-mix(in srgb,var(--zone) 50%,var(--line))}
+.verdict svg{width:20px;height:20px;flex:none;margin-top:2px}
+.verdict b{font-family:var(--font-display);font-weight:600;display:block;margin-bottom:2px}
+.verdict p{font-size:.86rem;color:var(--muted)}
+.stats{display:grid;grid-template-columns:1fr auto;gap:5px 14px;font-size:.86rem;margin:0}
+.stats dt{color:var(--muted)} .stats dd{margin:0;font-family:var(--font-mono);font-variant-numeric:tabular-nums;direction:ltr;text-align:left}
+
+.multiples{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.mult{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mult h3{font-size:.84rem;direction:rtl;text-align:right}
+.figure svg{width:100%;height:auto;display:block}
+.figure.scroll{overflow-x:auto}
+.figure.scroll svg{min-width:420px}
+svg text{font-family:var(--font-mono);font-size:10px;fill:var(--muted)}
+svg .ar{font-family:var(--font-body);font-size:11px}
+svg .ax{stroke:var(--line);stroke-width:1}
+svg .grid{stroke:var(--line);stroke-width:1;opacity:.6}
+svg .ref{stroke:var(--ink-2);stroke-width:1.5;stroke-dasharray:4 3;fill:none}
+svg .bar{fill:color-mix(in srgb,var(--ink-2) 50%,var(--surface))}
+svg .bar.hot{fill:var(--zone)}
+svg .bar.up{fill:var(--up)} svg .bar.down{fill:var(--down)}
+svg .hit:hover{opacity:.78}
+svg .whisk{stroke:var(--ink);stroke-width:1.2;opacity:.7}
+svg .ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+svg .ln.ink{stroke:var(--ink-2)} svg .ln.zone{stroke:var(--zone)} svg .ln.muted{stroke:var(--muted)}
+svg .bandfill{fill:var(--band);opacity:.14}
+svg .cifill{fill:var(--zone);opacity:.18}
+svg .pt{stroke:var(--surface);stroke-width:2}
+svg .pt.zone{fill:var(--zone)} svg .pt.ink{fill:var(--ink-2)}
+svg .now{stroke:var(--down);stroke-width:2}
+svg .lbl{fill:var(--ink)}
+
+/* lab */
+.lab-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 16px;align-items:end}
+.lab-form .ctl select,.lab-form .ctl input{width:100%}
+.check{display:flex;align-items:center;gap:8px;font-size:.86rem}
+.progress{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;width:30%;background:var(--zone);animation:prog 1s infinite linear}
+@keyframes prog{0%{transform:translateX(250%)}100%{transform:translateX(-120%)}}
+
+/* drawer + toasts */
+.drawer{position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(400px,100%);z-index:40;background:var(--surface);border-inline-end:1px solid var(--line);box-shadow:0 0 40px rgba(0,0,0,.25);display:flex;flex-direction:column;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));gap:14px;overflow-y:auto}
+.drawer-h{display:flex;justify-content:space-between;align-items:center}
+.drawer fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;margin:0}
+.drawer legend{font-size:.8rem;color:var(--muted);padding:0 4px}
+.alog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:.84rem}
+.alog li{border-bottom:1px solid var(--line);padding-bottom:6px;display:flex;flex-direction:column;gap:1px}
+.alog time{font-family:var(--font-mono);font-size:.74rem;color:var(--muted)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:39}
+.toasts{position:fixed;z-index:60;inset-inline-start:max(16px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100% - 32px))}
+.toast{background:var(--ink);color:var(--surface);border-radius:8px;padding:10px 14px;font-size:.86rem;box-shadow:0 6px 20px rgba(0,0,0,.25);border-inline-start:4px solid var(--zone)}
+.tip{position:fixed;z-index:70;pointer-events:none;background:var(--ink);color:var(--surface);font-size:.8rem;padding:6px 9px;border-radius:6px;max-width:280px;line-height:1.45;font-family:var(--font-body)}
+.factors{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.factor{font-size:.76rem;border:1px solid var(--line);background:var(--surface-2);border-radius:6px;padding:2px 8px}
+.factor.up{border-color:color-mix(in srgb,var(--zone) 50%,var(--line));background:var(--zone-soft)}
+.notes{font-size:.88rem;color:var(--muted);gap:8px}
+.notes p{max-width:90ch}
+.notes strong{color:var(--ink);font-weight:600}
+.empty{color:var(--muted);font-size:.88rem;padding:8px 0}
+
+@media (max-width:1020px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .kpi:last-child{grid-column:1/-1}.grid2,.grid2.wide-start{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.chart-wrap{height:320px}.kpi .val{font-size:1.1rem}.brand small{display:none}.top-actions{margin-inline-start:0}.tabs{order:3;width:100%}.tabs a{flex:1;text-align:center}}
+</style>
+<header class="top" dir="rtl" lang="ar">
+  <div class="top-in">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M16 16 L27 9" stroke="var(--zone)" stroke-width="2.5" stroke-linecap="round"/><path d="M5 21 h5 l2 -9 l3 14 l2 -5 h10" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"/></svg>
+      <h1>رادار الانفجار<small>Boom &amp; Crash · بيانات Deriv تك بتك</small></h1>
+    </div>
+    <nav class="tabs" aria-label="الأقسام">
+      <a href="#scanner" data-view="scanner">الماسح</a>
+      <a href="#analysis" data-view="analysis">التحليل</a>
+      <a href="#lab" data-view="lab">المختبر</a>
+    </nav>
+    <div class="top-actions">
+      <span class="pill" id="conn" data-mode="connecting"><span class="dot"></span><span id="connText">جارٍ الاتصال…</span></span>
+      <button type="button" class="iconbtn" id="openDrawer" aria-label="التنبيهات والإعدادات">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span class="badge" id="alertBadge" hidden>0</span>
+      </button>
+      <button type="button" class="iconbtn" id="themeBtn" aria-label="تبديل المظهر" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="app" dir="rtl" lang="ar">
+  <div class="banner" id="banner" hidden>
+    <div class="banner-body"><span id="bannerText"></span>
+      <details id="diag" hidden><summary>تفاصيل محاولات الاتصال</summary><ul id="diagList"></ul></details></div>
+    <button type="button" class="btn zone" id="retry">إعادة الاتصال</button>
+  </div>
+
+  <!-- ===================== SCANNER ===================== -->
+  <section class="view" id="view-scanner">
+    <div class="view-head">
+      <div class="section-title"><h2>ماسح المؤشرات</h2><p>كل مؤشرات Boom و Crash في وقت واحد. البطاقة تُبرز المؤشر الذي دخل منطقة ساخنة، وتعرض كم مرّ منذ آخر انفجار مقارنة بالفواصل السابقة. اضغط أي بطاقة لفتح تحليله الكامل.</p></div>
+      <div class="ctl"><label for="scanSort">ترتيب البطاقات</label>
+        <select id="scanSort"><option value="prob">الأعلى احتمالاً حسب النموذج</option><option value="tss">الأطول انتظاراً (نسبة للفواصل)</option><option value="name">الاسم</option></select></div>
+    </div>
+    <div class="scan-grid" id="scanGrid"></div>
+  </section>
+
+  <!-- ===================== ANALYSIS ===================== -->
+  <section class="view" id="view-analysis" hidden>
+    <div class="controls">
+      <div class="ctl"><label for="symSel">المؤشر</label><select id="symSel"></select></div>
+      <div class="ctl"><label for="depth">عمق التاريخ</label>
+        <select id="depth"><option value="20000">20,000 تك (≈ 5.5 ساعة)</option><option value="50000">50,000 تك (≈ 14 ساعة)</option><option value="100000">100,000 تك (≈ 28 ساعة)</option><option value="200000">200,000 تك (≈ 2.3 يوم)</option></select></div>
+      <div class="ctl"><label for="horizon">نافذة ما قبل الانفجار</label>
+        <select id="horizon"><option value="10">10 تكات</option><option value="20">20 تك</option><option value="50">50 تك</option><option value="100">100 تك</option></select></div>
+      <div class="ctl"><label for="sens">حدّ كشف الانفجار</label>
+        <select id="sens"><option value="5">5× الحركة العادية</option><option value="8">8× الحركة العادية</option><option value="12">12× الحركة العادية</option><option value="20">20× الحركة العادية</option></select></div>
+      <div class="toolbar" style="margin-inline-start:auto">
+        <button type="button" class="btn" id="expSpikes">تصدير الانفجارات CSV</button>
+        <button type="button" class="btn" id="expTicks">تصدير التكات CSV</button>
+      </div>
+    </div>
+
+    <section class="kpis" aria-label="الحالة الآن">
+      <div class="kpi"><span class="lab">السعر الحالي · <span id="kSym" class="num"></span></span><span class="val" id="kPrice">—</span><span class="sub" id="kPriceSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">تكات منذ آخر انفجار</span><span class="val" id="kTss">—</span><div class="meter"><i id="kTssBar"></i></div><span class="sub" id="kTssSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">الانتظار المتبقي (وسيط)</span><span class="val" id="kRem">—</span><span class="sub" id="kRemSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab" id="kProbLab">احتمال انفجار خلال 20 تك</span><span class="val" id="kProb">—</span><span class="sub" id="kProbSub">&nbsp;</span></div>
+      <div class="kpi"><span class="lab">حالة المنطقة الآن</span><span class="state" id="kState" data-s="none">—</span><div class="meter"><i id="kScoreBar"></i></div><span class="sub" id="kStateSub">&nbsp;</span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>حركة السعر والمناطق قبل الانفجار</h2>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="نوع الرسم" id="modeSeg"><button type="button" data-mode="tick" aria-pressed="true">تك</button><button type="button" data-mode="60" aria-pressed="false">شموع 1د</button><button type="button" data-mode="300" aria-pressed="false">شموع 5د</button></div>
+          <div class="seg" role="group" aria-label="مدى العرض" id="rangeSeg"><button type="button" data-range="300" aria-pressed="false">5 د</button><button type="button" data-range="900" aria-pressed="true">15 د</button><button type="button" data-range="3600" aria-pressed="false">ساعة</button><button type="button" data-range="0" aria-pressed="false">الكل</button></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="sw line"></i>السعر</span>
+        <span><i class="sw" id="lgSpike"></i>انفجار مكتشف</span>
+        <span><i class="sw" style="background:color-mix(in srgb,var(--pre) 32%,transparent)"></i>النافذة التي سبقت كل انفجار فعلي</span>
+        <span><i class="sw" style="background:color-mix(in srgb,var(--zone) 55%,transparent)"></i>منطقة ساخنة حسب النموذج</span>
+      </div>
+      <div class="chart-wrap" dir="ltr"><div id="chart"></div><div class="loading" id="loading">جارٍ تحميل التكات…</div></div>
+      <div class="factors" id="factors" aria-live="polite"></div>
+    </section>
+
+    <div class="section-title"><h2>هل يقترب الانفجار كلما طال الانتظار؟</h2><p>هذا هو السؤال الأهم. إذا كان الانفجار «يستحق» بعد فترة طويلة، فسيرتفع خط الخطر يميناً. إذا كان المؤشر بلا ذاكرة، فسيبقى الخط حول 1× مهما طال الانتظار.</p></div>
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h3>خطر الانفجار في التك التالي حسب مدة الانتظار</h3></div>
+        <div class="figure scroll" dir="ltr" id="hazardFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الخطر الفعلي (1× = المتوسط)</span><span><i class="sw" style="background:color-mix(in srgb,var(--zone) 20%,transparent)"></i>نطاق الثقة 95%</span><span><i class="sw dash"></i>بلا ذاكرة</span></div>
+        <div class="verdict" id="hazardVerdict"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>منحنى البقاء: نسبة الفواصل التي تجاوزت كل مدة</h3></div>
+        <div class="figure scroll" dir="ltr" id="survFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--ink-2)"></i>فعلي</span><span><i class="sw dash" style="border-color:var(--zone)"></i>متوقع لعملية عشوائية بلا ذاكرة</span><span><i class="sw" style="background:var(--down);height:2px"></i>الآن</span></div>
+        <p class="muted small" id="survNote"></p>
+      </section>
+    </div>
+
+    <div class="section-title"><h2>ماذا يسبق الانفجار؟</h2><p>ستة مؤشرات تُقاس عند كل تك، ثم يُقارن ما كانت عليه قبل الانفجار مباشرة بما تكون عليه عادة.</p></div>
+    <div class="grid2 wide-start">
+      <section class="card">
+        <div class="card-head"><h3>بصمة ما قبل الانفجار</h3><p>القيمة في التك الذي سبق الانفجار، مقابل الأوقات العادية</p></div>
+        <div class="tbl-wrap"><table id="fpTable"><thead><tr><th>المؤشر</th><th>قبل الانفجار (وسيط)</th><th>الأوقات العادية</th><th>أقوى شريحة</th><th>خطرها</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>اختبار النموذج على بيانات لم يرها</h3><p id="testSub">يتعلّم من أول 70% ويُختبر على آخر 30%</p></div>
+        <div class="verdict" id="testVerdict"></div>
+        <dl class="stats" id="testStats"></dl>
+        <div class="grid2" style="gap:10px">
+          <div class="figure" dir="ltr" id="rocFig"></div>
+          <div class="figure" dir="ltr" id="calibFig"></div>
+        </div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="card-head"><h3>خطر الانفجار حسب كل مؤشر</h3><p>كل مؤشر مقسّم إلى خمس شرائح متساوية العدد. العمود = خطر الانفجار في التك التالي نسبة إلى المتوسط، والخط العمودي الرفيع = نطاق الثقة 95%. أي شريحة يعبر نطاقها خط 1× لا تختلف عن الصدفة. اللون البرتقالي فقط لما يصمد بعد تصحيح تعدد المقارنات (30 شريحة تعطي نتيجة أو اثنتين «دالة» بالصدفة).</p></div>
+      <div class="multiples" id="multiples" dir="ltr"></div>
+    </section>
+
+    <div class="section-title"><h2>اقتصاديات الانفجار</h2><p>كم يكسب السعر في الانفجار، وكم يخسر في الانحدار بين انفجارين، ومتى يحدث خلال اليوم.</p></div>
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h3>حجم الانفجار مقابل الانحدار</h3></div>
+        <dl class="stats" id="econStats"></dl>
+        <div class="figure" dir="ltr" id="sizeFig"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>معدل الانفجار حسب ساعة اليوم (UTC)</h3><p>1× = المتوسط. الخطوط الرفيعة نطاق ثقة 95%.</p></div>
+        <div class="figure scroll" dir="ltr" id="hourFig"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head"><h3>سجل الانفجارات</h3><p>آخر 40 انفجاراً مع حالة المؤشرات في التك الذي سبقها</p></div>
+      <div class="tbl-wrap"><table id="logTable"><thead><tr><th>الوقت</th><th>الحجم</th><th>بعد (تك)</th><th>RSI</th><th>الزخم</th><th>احتمال النموذج</th><th>سبقته منطقة ساخنة</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </section>
+
+  <!-- ===================== LAB ===================== -->
+  <section class="view" id="view-lab" hidden>
+    <div class="section-title"><h2>مختبر الاستراتيجيات</h2><p>جرّب قاعدة دخول على تاريخ المؤشر، ثم قارن نتيجتها بـ 200 محاولة دخول عشوائية بنفس عدد الصفقات ونفس قواعد الخروج. إذا لم تتفوق القاعدة على معظم المحاولات العشوائية، فنتيجتها حظ وليست ميزة.</p></div>
+    <section class="card">
+      <div class="lab-form">
+        <div class="ctl"><label for="labSym">المؤشر</label><select id="labSym"></select></div>
+        <div class="ctl"><label for="labDir">اتجاه الصفقة</label><select id="labDir"><option value="spike">مع الانفجار (اصطياد الانفجار)</option><option value="drift">مع الانحدار (عكس الانفجار)</option></select></div>
+        <div class="ctl"><label for="labRule">قاعدة الدخول</label><select id="labRule"><option value="zone">عند المنطقة الساخنة</option><option value="tss">بعد انتظار طويل</option><option value="rsi">حسب RSI</option><option value="always">دائماً (فور انتهاء الصفقة السابقة)</option></select></div>
+        <div class="ctl" id="labTssWrap"><label for="labTss">انتظار أطول من (% من الفواصل)</label><input id="labTss" type="number" min="10" max="99" step="5" value="80"></div>
+        <div class="ctl" id="labRsiWrap" hidden><label for="labRsi">RSI</label><div style="display:flex;gap:6px"><select id="labRsiOp"><option value="<">أقل من</option><option value=">">أكبر من</option></select><input id="labRsi" type="number" min="1" max="99" value="30"></div></div>
+        <div class="ctl"><label for="labHold">أقصى مدة للصفقة (تك)</label><input id="labHold" type="number" min="1" max="5000" value="60"></div>
+        <div class="ctl"><label for="labStop">وقف الخسارة (نقاط، 0 = بدون)</label><input id="labStop" type="number" min="0" step="0.5" value="0"></div>
+        <div class="ctl"><label for="labCost">تكلفة كل صفقة (نقاط)</label><input id="labCost" type="number" min="0" step="0.05" value="0.1"></div>
+        <div class="ctl"><label for="labCool">انتظار بين الصفقات (تك)</label><input id="labCool" type="number" min="0" max="5000" value="0"></div>
+        <label class="check"><input type="checkbox" id="labOos" checked> خارج العينة فقط (آخر 30%)</label>
+        <button type="button" class="btn primary" id="labRun">تشغيل الاختبار</button>
+      </div>
+      <div class="progress" id="labProg" hidden><i></i></div>
+    </section>
+    <div id="labOut" class="view">
+      <p class="empty" id="labEmpty">اختر القاعدة ثم «تشغيل الاختبار». النتائج بوحدة نقاط المؤشر لكل وحدة، قبل الرافعة.</p>
+    </div>
+  </section>
+
+  <section class="card notes" aria-label="منهجية">
+    <h2 style="color:var(--ink)">كيف تقرأ هذا التحليل</h2>
+    <p><strong>المناطق الزرقاء</strong> هي التكات التي سبقت كل انفجار حدث فعلاً. <strong>المناطق البرتقالية</strong> هي الأوقات التي رفع فيها النموذج (انحدار لوجستي على ستة مؤشرات) احتمال الانفجار إلى أعلى 10% من قيمه.</p>
+    <p>مؤشرات Boom و Crash تولّدها Deriv بخوارزمية عشوائية بمتوسط معلن (انفجار كل N تك تقريباً). في عملية كهذه يكون احتمال الانفجار في كل تك ثابتاً ولا يزيده طول الانتظار. الموقع لا يفترض ذلك: يقيسه من البيانات، ويختبر كل ادعاء على بيانات لم يتعلّم منها، ويعرض النتيجة كما هي حتى لو كانت «لا ميزة».</p>
+    <p>اختبارات الدلالة مبنية على عدد الانفجارات الفعلية في التك التالي، لأن نوافذ «خلال 20 تك» المتداخلة تضخّم الثقة زيفاً. قيمة z بين −2 و +2 تعني أن الفرق يمكن تفسيره بالصدفة.</p>
+    <p>لأغراض تعليمية وبحثية فقط، وليس توصية تداول. تداول المؤشرات التركيبية بالرافعة عالي المخاطر.</p>
+  </section>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" dir="rtl" lang="ar" hidden aria-label="التنبيهات والإعدادات">
+  <div class="drawer-h"><h2>التنبيهات والإعدادات</h2><button type="button" class="btn" id="closeDrawer">إغلاق</button></div>
+  <fieldset>
+    <legend>متى أنبّهك</legend>
+    <label class="check"><input type="checkbox" id="alHot" checked> دخول أي مؤشر في المنطقة الساخنة</label>
+    <label class="check"><input type="checkbox" id="alSpike" checked> حدوث انفجار</label>
+    <label class="check"><input type="checkbox" id="alTss"> تجاوز الانتظار <input type="number" id="alTssPct" min="50" max="99" value="90" style="width:64px"> % من الفواصل</label>
+    <label class="check"><input type="checkbox" id="alOnlyCur"> المؤشر المفتوح في «التحليل» فقط</label>
+  </fieldset>
+  <fieldset>
+    <legend>كيف أنبّهك</legend>
+    <label class="check"><input type="checkbox" id="alSound"> صوت</label>
+    <label class="check"><input type="checkbox" id="alNotif"> إشعار المتصفح</label>
+    <p class="muted small" id="notifNote"></p>
+    <button type="button" class="btn" id="alTest">تجربة التنبيه</button>
+  </fieldset>
+  <fieldset>
+    <legend>الاتصال</legend>
+    <label for="wsUrl" class="muted small">عنوان WebSocket مخصص (اختياري، يُجرَّب أولاً)</label>
+    <input id="wsUrl" type="url" dir="ltr" placeholder="wss://ws.derivws.com/websockets/v3?app_id=1089" style="width:100%;font-family:var(--font-mono);font-size:.8rem">
+    <button type="button" class="btn" id="wsGo">اتصال</button>
+  </fieldset>
+  <div class="drawer-h"><h3>سجل التنبيهات</h3><button type="button" class="btn" id="clearLog">مسح</button></div>
+  <ul class="alog" id="alertLog"><li class="muted">لا توجد تنبيهات بعد.</li></ul>
+</aside>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+/* Analysis engine: pure functions, runs inside a Web Worker (or on the main thread as fallback).
+   Everything here must be self-contained: the function source is stringified into the worker. */
+function BCEngine(){
+'use strict';
+const FEATS = ['tss','rsi','z','drift','streak','vol'];
+
+/* ---------- small stats ---------- */
+function quant(a,q){ const n=a.length; if(!n) return NaN; const i=(n-1)*q, lo=Math.floor(i), hi=Math.ceil(i); return a[lo]+(a[hi]-a[lo])*(i-lo); }
+function sortedCopy(arr){ const a=Float64Array.from(arr.filter? arr.filter(Number.isFinite) : Array.prototype.filter.call(arr,Number.isFinite)); a.sort(); return a; }
+function median(arr){ return quant(sortedCopy(arr),.5); }
+function wilson(k,n,z){ z=z||1.96; if(!n) return [NaN,NaN]; const p=k/n, d=1+z*z/n, c=p+z*z/(2*n), m=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n)); return [Math.max(0,(c-m)/d),Math.min(1,(c+m)/d)]; }
+function twoPropZ(k1,n1,k2,n2){ if(!n1||!n2) return NaN; const p=(k1+k2)/(n1+n2); const se=Math.sqrt(p*(1-p)*(1/n1+1/n2)); return se>0?(k1/n1-k2/n2)/se:NaN; }
+function binOf(v,edges){ let b=0; while(b<edges.length && v>edges[b]) b++; return b; }
+
+/* ---------- spike detection ---------- */
+function detect(P,s,sens){
+  const n=P.length, d=new Float64Array(n), abs=new Float64Array(Math.max(0,n-1));
+  for(let i=1;i<n;i++){ d[i]=P[i]-P[i-1]; abs[i-1]=Math.abs(d[i]); }
+  abs.sort();
+  let med=quant(abs,.5); if(!(med>0)) med=quant(abs,.75); if(!(med>0)) med=quant(abs,.9)||1e-9;
+  const thr=sens*med, sp=new Uint8Array(n), ev=[];
+  for(let i=1;i<n;i++) if(s*d[i]>thr) sp[i]=1;
+  for(let i=1;i<n;i++) if(sp[i] && !sp[i-1]) ev.push(i);
+  let sm=0,sq=0,c=0; for(let i=1;i<n;i++) if(!sp[i]){ sm+=d[i]; sq+=d[i]*d[i]; c++; }
+  const mu=c?sm/c:0, sig=Math.sqrt(Math.max(c?sq/c-mu*mu:0,1e-18));
+  return {d,sp,ev,thr,med,sig,mu};
+}
+
+/* ---------- features ---------- */
+function features(P,d,sp,s,sig,tss0){
+  const n=P.length, F={};
+  FEATS.forEach(k=>F[k]=new Float64Array(n).fill(NaN));
+  let last = Number.isFinite(tss0) ? -tss0 : null;
+  for(let i=0;i<n;i++){ if(sp[i]) last=i; if(last!==null) F.tss[i]=i-last; }
+  let ag=0,al=0;
+  for(let i=1;i<n;i++){
+    const g=Math.max(d[i],0), l=Math.max(-d[i],0);
+    if(i<=14){ ag+=g/14; al+=l/14; if(i===14) F.rsi[i]= al===0?100:100-100/(1+ag/al); }
+    else { ag=(ag*13+g)/14; al=(al*13+l)/14; F.rsi[i]= al===0?100:100-100/(1+ag/al); }
+  }
+  const k=2/51; let ema=P[0];
+  for(let i=0;i<n;i++){ ema = i===0?P[0]:P[i]*k+ema*(1-k); if(i>=50) F.z[i]=(P[i]-ema)/sig; }
+  const cs=new Float64Array(n), cs2=new Float64Array(n), cc=new Float64Array(n);
+  for(let i=1;i<n;i++){ const ok=!sp[i]; cs[i]=cs[i-1]+(ok?d[i]:0); cs2[i]=cs2[i-1]+(ok?d[i]*d[i]:0); cc[i]=cc[i-1]+(ok?1:0); }
+  const dn=sig*Math.sqrt(20);
+  for(let i=20;i<n;i++) F.drift[i]=(cs[i]-cs[i-20])/dn;
+  for(let i=50;i<n;i++){ const c=cc[i]-cc[i-50]; if(c<10) continue; const m=(cs[i]-cs[i-50])/c, v=(cs2[i]-cs2[i-50])/c-m*m; F.vol[i]=Math.sqrt(Math.max(v,0))/sig; }
+  let st=0; for(let i=1;i<n;i++){ if(!sp[i] && Math.sign(d[i])===-s) st++; else st=0; F.streak[i]=st; }
+  return F;
+}
+function labels(n,sp,ev,H){
+  const y=new Int8Array(n).fill(-1);
+  let ne=Infinity, ei=ev.length-1;
+  for(let i=n-1;i>=0;i--){
+    while(ei>=0 && ev[ei]>i){ ne=Math.min(ne,ev[ei]); ei--; }
+    if(sp[i]) continue;
+    if(ne-i<=H) y[i]=1; else if(i+H<=n-1) y[i]=0;
+  }
+  return y;
+}
+
+/* ---------- logistic model ---------- */
+const XK=7;
+function rowX(F,i,N,out){
+  const t=F.tss[i], r=F.rsi[i], z=F.z[i], dr=F.drift[i], st=F.streak[i], v=F.vol[i];
+  if(!(Number.isFinite(t)&&Number.isFinite(r)&&Number.isFinite(z)&&Number.isFinite(dr)&&Number.isFinite(v))) return false;
+  out[0]=Math.log1p(t); out[1]=Math.min(t/N,5); out[2]=r/100; out[3]=Math.max(-10,Math.min(10,z));
+  out[4]=Math.max(-10,Math.min(10,dr)); out[5]=Math.min(st,40)/10; out[6]=Math.min(v,5);
+  return true;
+}
+function solve(A,b,m){ // gaussian elimination, A m*m flat
+  A=A.slice(); b=b.slice();
+  for(let c=0;c<m;c++){
+    let p=c; for(let r=c+1;r<m;r++) if(Math.abs(A[r*m+c])>Math.abs(A[p*m+c])) p=r;
+    if(Math.abs(A[p*m+c])<1e-12) return null;
+    if(p!==c){ for(let k=0;k<m;k++){ const t=A[c*m+k]; A[c*m+k]=A[p*m+k]; A[p*m+k]=t; } const t=b[c]; b[c]=b[p]; b[p]=t; }
+    for(let r=c+1;r<m;r++){ const f=A[r*m+c]/A[c*m+c]; if(!f) continue; for(let k=c;k<m;k++) A[r*m+k]-=f*A[c*m+k]; b[r]-=f*b[c]; }
+  }
+  const x=new Float64Array(m);
+  for(let r=m-1;r>=0;r--){ let s=b[r]; for(let k=r+1;k<m;k++) s-=A[r*m+k]*x[k]; x[r]=s/A[r*m+r]; }
+  return x;
+}
+function fitLogit(F,y,N,lo,hi){
+  const tmp=new Float64Array(XK), idx=[];
+  for(let i=lo;i<hi;i++) if(y[i]>=0 && rowX(F,i,N,tmp)) idx.push(i);
+  let pos=0; for(const i of idx) pos+=y[i];
+  if(idx.length<300 || pos<8) return null;
+  const stride=Math.max(1,Math.floor(idx.length/60000));
+  const rows=[]; for(let j=0;j<idx.length;j+=stride) rows.push(idx[j]);
+  const R=rows.length, X=new Float64Array(R*XK), Y=new Float64Array(R);
+  const mean=new Float64Array(XK), sd=new Float64Array(XK);
+  rows.forEach((i,r)=>{ rowX(F,i,N,tmp); for(let k=0;k<XK;k++){ X[r*XK+k]=tmp[k]; mean[k]+=tmp[k]; } Y[r]=y[i]; });
+  for(let k=0;k<XK;k++) mean[k]/=R;
+  for(let r=0;r<R;r++) for(let k=0;k<XK;k++){ const v=X[r*XK+k]-mean[k]; sd[k]+=v*v; }
+  for(let k=0;k<XK;k++){ sd[k]=Math.sqrt(sd[k]/R)||1; }
+  for(let r=0;r<R;r++) for(let k=0;k<XK;k++) X[r*XK+k]=(X[r*XK+k]-mean[k])/sd[k];
+  const m=XK+1, w=new Float64Array(m); let py=0; for(let r=0;r<R;r++) py+=Y[r]; py/=R;
+  w[0]=Math.log(py/(1-py));
+  const lam=1.0;
+  for(let it=0;it<14;it++){
+    const Hm=new Float64Array(m*m), g=new Float64Array(m), x=new Float64Array(m); x[0]=1;
+    for(let r=0;r<R;r++){
+      let eta=w[0]; for(let k=0;k<XK;k++){ x[k+1]=X[r*XK+k]; eta+=w[k+1]*x[k+1]; }
+      const p=1/(1+Math.exp(-eta)), W=Math.max(p*(1-p),1e-9), e=Y[r]-p;
+      for(let a=0;a<m;a++){ g[a]+=e*x[a]; const wa=W*x[a]; for(let b=a;b<m;b++) Hm[a*m+b]+=wa*x[b]; }
+    }
+    for(let a=0;a<m;a++){ for(let b=0;b<a;b++) Hm[a*m+b]=Hm[b*m+a]; if(a>0){ Hm[a*m+a]+=lam; g[a]-=lam*w[a]; } }
+    const step=solve(Hm,g,m); if(!step) break;
+    let mx=0; for(let a=0;a<m;a++){ w[a]+=step[a]; mx=Math.max(mx,Math.abs(step[a])); }
+    if(mx<1e-5) break;
+  }
+  return {w:Array.from(w),mean:Array.from(mean),sd:Array.from(sd),N};
+}
+function predictRow(model,F,i,tmp){
+  tmp=tmp||new Float64Array(XK);
+  if(!rowX(F,i,model.N,tmp)) return NaN;
+  let eta=model.w[0]; for(let k=0;k<XK;k++) eta+=model.w[k+1]*(tmp[k]-model.mean[k])/model.sd[k];
+  return 1/(1+Math.exp(-eta));
+}
+function predictAll(model,F,n){ const out=new Float32Array(n).fill(NaN), tmp=new Float64Array(XK); for(let i=0;i<n;i++) out[i]=predictRow(model,F,i,tmp); return out; }
+function contributions(model,F,i){
+  const tmp=new Float64Array(XK); if(!rowX(F,i,model.N,tmp)) return null;
+  const out=[]; for(let k=0;k<XK;k++) out.push(model.w[k+1]*(tmp[k]-model.mean[k])/model.sd[k]); return out;
+}
+
+/* ---------- evaluation ---------- */
+function auc(scores,ys){
+  const n=scores.length; let np=0; for(let i=0;i<n;i++) np+=ys[i]; const nn=n-np;
+  if(!np||!nn) return {auc:NaN,se:NaN,roc:[]};
+  const ord=Array.from({length:n},(_,i)=>i).sort((a,b)=>scores[a]-scores[b]);
+  let rankSum=0, i=0;
+  while(i<n){ let j=i; while(j+1<n && scores[ord[j+1]]===scores[ord[i]]) j++; const r=(i+j)/2+1; for(let k=i;k<=j;k++) if(ys[ord[k]]) rankSum+=r; i=j+1; }
+  const A=(rankSum-np*(np+1)/2)/(np*nn);
+  const Q1=A/(2-A), Q2=2*A*A/(1+A);
+  const se=Math.sqrt((A*(1-A)+(np-1)*(Q1-A*A)+(nn-1)*(Q2-A*A))/(np*nn));
+  const roc=[[0,0]]; let tp=0,fp=0; const step=Math.max(1,Math.floor(n/150));
+  for(let k=n-1,c=0;k>=0;k--,c++){ if(ys[ord[k]]) tp++; else fp++; if(c%step===0) roc.push([fp/nn,tp/np]); }
+  roc.push([1,1]);
+  return {auc:A,se,roc,np,nn};
+}
+
+/* ---------- full analysis ---------- */
+function analyze(P,T,o){
+  const n=P.length, s=o.s, N=o.N, H=o.H;
+  if(n<500) return {n,insufficient:true,reason:'short'};
+  const D=detect(P,s,o.sens), {d,sp,ev}=D;
+  const F=features(P,d,sp,s,D.sig,NaN);
+  const y=labels(n,sp,ev,H);
+  const intervals=[]; for(let i=1;i<ev.length;i++) intervals.push(ev[i]-ev[i-1]);
+  const meanInt = intervals.length ? intervals.reduce((a,b)=>a+b,0)/intervals.length : NaN;
+  const base={n,thr:D.thr,med:D.med,sig:D.sig,mu:D.mu,ev:Int32Array.from(ev),sp,meanInt,N,H,s};
+  if(ev.length<6) return Object.assign(base,{insufficient:true,reason:'few'});
+
+  // next-tick spike indicator: independent per tick under a memoryless process, so CIs and z-tests stay honest
+  const y1=new Int8Array(n).fill(-1), evStart=new Uint8Array(n); ev.forEach(e=>evStart[e]=1);
+  for(let i=0;i<n-1;i++) if(!sp[i]) y1[i]=evStart[i+1];
+  let cnt=0,hits=0; for(let i=0;i<n;i++) if(y[i]>=0){ cnt++; hits+=y[i]; }
+  const baseRate=hits/cnt;
+  let hc0=0,hk0=0; for(let i=ev[0];i<n;i++) if(y1[i]>=0){ hc0++; hk0+=y1[i]; }
+  const avgHaz=hk0/hc0;
+  const bins={};
+  for(const key of FEATS){
+    const arr=F[key], vals=[];
+    for(let i=ev[0];i<n;i++) if(y1[i]>=0 && Number.isFinite(arr[i])) vals.push(arr[i]);
+    if(vals.length<100){ bins[key]=null; continue; }
+    const sv=Float64Array.from(vals); sv.sort();
+    const edges=[.2,.4,.6,.8].map(q=>quant(sv,q));
+    const bc=[0,0,0,0,0], bh=[0,0,0,0,0], lo=[Infinity,Infinity,Infinity,Infinity,Infinity], hi=[-Infinity,-Infinity,-Infinity,-Infinity,-Infinity];
+    for(let i=ev[0];i<n;i++){ const v=arr[i]; if(y1[i]<0||!Number.isFinite(v)) continue; const b=binOf(v,edges); bc[b]++; bh[b]+=y1[i]; if(v<lo[b]) lo[b]=v; if(v>hi[b]) hi[b]=v; }
+    bins[key]={edges,cnt:bc,hits:bh,rel:bc.map((c,b)=>c?bh[b]/c/avgHaz:NaN),ci:bc.map((c,b)=>wilson(bh[b],c).map(v=>v/avgHaz)),ci3:bc.map((c,b)=>wilson(bh[b],c,3).map(v=>v/avgHaz)),lo,hi};
+  }
+  // fingerprint: value right before each spike vs all
+  const fingerprint={};
+  for(const key of FEATS){
+    const pre=ev.map(e=>F[key][e-1]);
+    const all=[]; for(let i=0;i<n;i+=Math.max(1,Math.floor(n/40000))) if(!sp[i]) all.push(F[key][i]);
+    fingerprint[key]={pre:median(pre),all:median(all),preQ:[quant(sortedCopy(pre),.25),quant(sortedCopy(pre),.75)]};
+  }
+  // hazard by ticks-since-spike
+  const hz=(()=>{
+    const w=Math.max(1,Math.round(meanInt/8)), maxK=Math.ceil(meanInt*2.5), nb=Math.ceil(maxK/w)+1;
+    const atRisk=new Float64Array(nb), hit=new Float64Array(nb), evSet=new Uint8Array(n); ev.forEach(e=>evSet[e]=1);
+    for(let i=ev[0];i<n-1;i++){ if(sp[i]) continue; const t=F.tss[i]; if(!Number.isFinite(t)) continue; const b=Math.min(nb-1,Math.floor(t/w)); atRisk[b]++; if(evSet[i+1]) hit[b]++; }
+    const rows=[]; for(let b=0;b<nb;b++){ const ci=wilson(hit[b],atRisk[b]); rows.push({from:b*w,to:b===nb-1?Infinity:(b+1)*w,n:atRisk[b],k:hit[b],h:atRisk[b]?hit[b]/atRisk[b]:NaN,lo:ci[0],hi:ci[1]}); }
+    // early third vs late third of the typical range
+    const cut1=meanInt*0.5, cut2=meanInt*1.5; let k1=0,n1=0,k2=0,n2=0;
+    rows.forEach(r=>{ if(r.to<=cut1){k1+=r.k;n1+=r.n;} else if(r.from>=cut2){k2+=r.k;n2+=r.n;} });
+    return {w,rows,early:{k:k1,n:n1},late:{k:k2,n:n2},ratio:(k2/n2)/(k1/n1),z:twoPropZ(k2,n2,k1,n1),avg:1/meanInt};
+  })();
+  // survival of intervals
+  const sv=Float64Array.from(intervals); sv.sort();
+  const sd=Math.sqrt(intervals.reduce((a,b)=>a+(b-meanInt)**2,0)/intervals.length);
+  const surv=(()=>{ const maxK=Math.max(sv[sv.length-1],meanInt*3), steps=120, pts=[]; let j=0;
+    for(let t=0;t<=steps;t++){ const k=maxK*t/steps; while(j<sv.length && sv[j]<=k) j++; pts.push([k,1-j/sv.length]); }
+    return {pts,maxK}; })();
+  // out-of-sample test of logistic model
+  const split=Math.floor(n*(o.split||0.7));
+  const mTrain=fitLogit(F,y,N,0,split);
+  let test=null, probTrain=null, p90Train=NaN;
+  if(mTrain){
+    probTrain=predictAll(mTrain,F,n);
+    const trS=[]; for(let i=0;i<split;i++) if(y[i]>=0 && Number.isFinite(probTrain[i])) trS.push(probTrain[i]);
+    const ts=Float64Array.from(trS); ts.sort(); p90Train=quant(ts,.9);
+    const sc=[], ys=[], sc1=[], ys1=[]; let hc=0,hh=0,tc=0,th=0, n1=0,k1=0,hn1=0,hk1=0;
+    for(let i=split;i<n;i++){ if(!Number.isFinite(probTrain[i])) continue;
+      if(y[i]>=0){ sc.push(probTrain[i]); ys.push(y[i]); tc++; th+=y[i]; if(probTrain[i]>=p90Train){hc++;hh+=y[i];} }
+      if(y1[i]>=0){ sc1.push(probTrain[i]); ys1.push(y1[i]); n1++; k1+=y1[i]; if(probTrain[i]>=p90Train){hn1++;hk1+=y1[i];} } }
+    const A=auc(sc1,ys1), haz1=k1/n1, Eh=hn1*haz1;
+    // calibration by decile
+    const ordIdx=sc.map((_,i)=>i).sort((a,b)=>sc[a]-sc[b]); const calib=[];
+    for(let q=0;q<10;q++){ const a=Math.floor(ordIdx.length*q/10), b=Math.floor(ordIdx.length*(q+1)/10); let sp_=0,sy=0; for(let k=a;k<b;k++){ sp_+=sc[ordIdx[k]]; sy+=ys[ordIdx[k]]; } const c=b-a; if(c) calib.push({pred:sp_/c,act:sy/c,n:c,ci:wilson(sy,c)}); }
+    let evTest=0,caught=0; for(const e of ev){ if(e<split+H) continue; evTest++; for(let j=e-H;j<e;j++) if(probTrain[j]>=p90Train){caught++;break;} }
+    const tBase=tc?th/tc:NaN, hRate=hc?hh/hc:NaN;
+    test={split,tc,tBase,hc,hRate,hotSpikes:hk1,expSpikes:Eh,lift:Eh>0?hk1/Eh:NaN,z:Eh>0?(hk1-Eh)/Math.sqrt(Eh):NaN,
+      auc:A.auc,aucSE:A.se,aucZ:(A.auc-0.5)/A.se,roc:A.roc,calib,evTest,caught,
+      weights:mTrain.w.slice(1)};
+  }
+  // full refit for live scoring
+  const model=fitLogit(F,y,N,0,n);
+  let prob=null, p70=NaN, p90=NaN;
+  if(model){
+    prob=predictAll(model,F,n);
+    const fs=[]; for(let i=0;i<n;i++) if(!sp[i] && Number.isFinite(prob[i])) fs.push(prob[i]);
+    const fa=Float64Array.from(fs); fa.sort(); p70=quant(fa,.7); p90=quant(fa,.9);
+    model.p70=p70; model.p90=p90; model.dist=Array.from({length:101},(_,i)=>quant(fa,i/100));
+  }
+  const hot=new Uint8Array(n); if(prob) for(let i=0;i<n;i++) if(!sp[i] && prob[i]>=p90) hot[i]=1;
+  // spike economics
+  const sizes=[], logs=[];
+  ev.forEach((e,k)=>{ let end=e; while(end+1<n && sp[end+1]) end++; const size=P[end]-P[e-1]; sizes.push(size);
+    if(k>=ev.length-80) logs.push({i:e,t:T[e],size,gap:k>0?e-ev[k-1]:NaN,rsi:F.rsi[e-1],drift:F.drift[e-1],z:F.z[e-1],prob:prob?prob[e-1]:NaN,hotBefore:(()=>{ for(let j=Math.max(0,e-H);j<e;j++) if(hot[j]) return true; return false; })()}); });
+  const absSizes=sizes.map(Math.abs);
+  const econ={spikeMed:median(absSizes),spikeMean:absSizes.reduce((a,b)=>a+b,0)/absSizes.length,spikeMax:Math.max(...absSizes),
+    driftPerTick:D.mu, driftPerInterval:D.mu*meanInt, sizes:absSizes,
+    balance:(absSizes.reduce((a,b)=>a+b,0)/absSizes.length)/Math.abs(D.mu*meanInt)};
+  // hour of day (UTC)
+  const hours=Array.from({length:24},(_,h)=>({h,ticks:0,spikes:0}));
+  for(let i=0;i<n;i++){ if(sp[i]) continue; hours[new Date(T[i]*1000).getUTCHours()].ticks++; }
+  ev.forEach(e=>hours[new Date(T[e]*1000).getUTCHours()].spikes++);
+  hours.forEach(r=>{ r.rate=r.ticks?r.spikes/r.ticks:NaN; const c=wilson(r.spikes,r.ticks), c3=wilson(r.spikes,r.ticks,3.1); r.lo=c[0]; r.hi=c[1]; r.lo3=c3[0]; });
+  // current state
+  const li=n-1, cur={}; FEATS.forEach(k=>cur[k]=F[k][li]);
+  return Object.assign(base,{avgHaz,baseRate,bins,fingerprint,hazard:hz,intervals:Int32Array.from(intervals),
+    interval:{mean:meanInt,sd,cv:sd/meanInt,median:quant(sv,.5),p90:quant(sv,.9),sorted:Array.from(sv)},surv,
+    test,model,hot,prob,econ,hours,logs,cur,curProb:prob?prob[li]:NaN,curContrib:model?contributions(model,F,li):null,
+    _cache:{P,T,sp,F,ev,y,probTrain,p90Train,prob,p90,split,intervals,s}});
+}
+
+/* ---------- live tail scoring (main thread) ---------- */
+function tailState(Ptail,spTail,s,sig,tss0,model){
+  const n=Ptail.length, d=new Float64Array(n); for(let i=1;i<n;i++) d[i]=Ptail[i]-Ptail[i-1];
+  const F=features(Ptail,d,spTail,s,sig,tss0), li=n-1, cur={};
+  FEATS.forEach(k=>cur[k]=F[k][li]);
+  const prob = model ? predictRow(model,F,li) : NaN;
+  return {cur,prob,contrib:model?contributions(model,F,li):null};
+}
+
+/* ---------- backtest ---------- */
+function rng(seed){ let x=seed>>>0||1; return ()=>{ x^=x<<13; x>>>=0; x^=x>>17; x^=x<<5; x>>>=0; return x/4294967296; }; }
+function backtest(C,o){
+  const {P,T,sp,F,ev,s}=C, n=P.length;
+  const lo=o.oos?C.split:0, hi=n;
+  const dirT = (o.dir==='spike'?1:-1)*s;
+  const probArr = o.oos ? C.probTrain : C.prob, pThr = o.oos ? C.p90Train : C.p90;
+  let tssThr=Infinity;
+  if(o.rule==='tss'){ const iv=o.oos? (()=>{ const out=[]; for(let k=1;k<ev.length;k++) if(ev[k]<C.split) out.push(ev[k]-ev[k-1]); return out; })() : Array.from(C.intervals);
+    const a=Float64Array.from(iv); a.sort(); tssThr=quant(a,o.tssPct); }
+  const signal=i=>{
+    switch(o.rule){
+      case 'always': return true;
+      case 'zone': return probArr && probArr[i]>=pThr;
+      case 'tss': return F.tss[i]>=tssThr;
+      case 'rsi': return o.rsiOp==='<' ? F.rsi[i]<o.rsiLv : F.rsi[i]>o.rsiLv;
+    } return false; };
+  const SAMPLES=200, sampleAt=[]; for(let k=0;k<=SAMPLES;k++) sampleAt.push(Math.min(hi-1,lo+Math.round((hi-1-lo)*k/SAMPLES)));
+  function sim(isEntry,keepTrades){
+    let inPos=false, ei=0, ep=0, cool=lo, eq=0, si=0, trades=keepTrades?[]:null, nT=0, wins=0, gp=0, gl=0, peak=0, mdd=0, holdSum=0, spikesHit=0;
+    const curve=new Float64Array(SAMPLES+1);
+    for(let i=lo;i<hi;i++){
+      if(inPos){
+        const pnl=dirT*(P[i]-ep); let why=null;
+        if(sp[i] && (i+1>=n || !sp[i+1])) why='spike';
+        else if(o.stop>0 && pnl<=-o.stop) why='stop';
+        else if(i-ei>=o.maxHold) why='time';
+        if(why){ const net=pnl-o.cost; eq+=net; nT++; if(net>0){wins++;gp+=net;} else gl-=net; holdSum+=i-ei; if(why==='spike') spikesHit++;
+          if(eq>peak) peak=eq; if(peak-eq>mdd) mdd=peak-eq;
+          if(trades) trades.push({i:ei,t:T[ei],j:i,pnl:net,why,hold:i-ei});
+          inPos=false; cool=i+o.cooldown; }
+      } else if(i>=cool && !sp[i] && isEntry(i)){ inPos=true; ei=i; ep=P[i]; }
+      while(si<=SAMPLES && sampleAt[si]===i){ curve[si]=eq; si++; }
+    }
+    while(si<=SAMPLES){ curve[si]=eq; si++; }
+    return {eq,nT,wins,gp,gl,mdd,holdSum,spikesHit,curve,trades};
+  }
+  const strat=sim(signal,true);
+  // random-entry baseline with the same number of entries
+  const runs=o.runs||200, totals=new Float64Array(runs), curves=[];
+  const elig=[]; for(let i=lo;i<hi;i++) if(!sp[i]) elig.push(i);
+  const want=Math.max(1,strat.nT);
+  for(let r=0;r<runs;r++){
+    const rand=rng(1234+r*7919), mark=new Uint8Array(n);
+    // propose more entries than needed; the simulator skips overlaps
+    const k=Math.min(elig.length, want*3);
+    for(let j=0;j<k;j++) mark[elig[Math.floor(rand()*elig.length)]]=1;
+    // thin to roughly the same executed trade count
+    const res=sim(i=>mark[i]===1,false);
+    totals[r]=res.eq/Math.max(1,res.nT)*want; curves.push(res.curve.map(v=>v/Math.max(1,res.nT)*want));
+  }
+  const tsorted=Float64Array.from(totals); tsorted.sort();
+  let below=0; for(let r=0;r<runs;r++) if(totals[r]<strat.eq) below++;
+  const band={p5:[],p50:[],p95:[]};
+  for(let k=0;k<=SAMPLES;k++){ const col=Float64Array.from(curves.map(c=>c[k])); col.sort(); band.p5.push(quant(col,.05)); band.p50.push(quant(col,.5)); band.p95.push(quant(col,.95)); }
+  return {lo,hi,tStart:T[lo],tEnd:T[hi-1],sampleT:sampleAt.map(i=>T[i]),
+    trades:strat.trades.slice(-40).reverse(),nT:strat.nT,winRate:strat.nT?strat.wins/strat.nT:NaN,total:strat.eq,avg:strat.nT?strat.eq/strat.nT:NaN,
+    pf:strat.gl>0?strat.gp/strat.gl:(strat.gp>0?Infinity:NaN),mdd:strat.mdd,avgHold:strat.nT?strat.holdSum/strat.nT:NaN,spikesHit:strat.spikesHit,
+    curve:Array.from(strat.curve),band,randTotals:Array.from(tsorted),pctRank:below/runs,randMedian:quant(tsorted,.5),tssThr};
+}
+
+return {FEATS,quant,median,wilson,detect,features,analyze,tailState,backtest,binOf};
+}
+
+/* Worker entry: keeps the last analysis cache per symbol so backtests need no re-transfer. */
+function BCWorkerMain(){
+  const E=BCEngine(), cache={};
+  self.onmessage=e=>{
+    const {id,type,payload}=e.data;
+    try{
+      if(type==='analyze'){
+        const P=payload.P, T=payload.T;
+        const r=E.analyze(P,T,payload.opts);
+        if(r._cache){ cache[payload.key]=r._cache; delete r._cache; }
+        self.postMessage({id,ok:true,result:r});
+      } else if(type==='backtest'){
+        const C=cache[payload.key]; if(!C) throw new Error('no-cache');
+        self.postMessage({id,ok:true,result:E.backtest(C,payload.opts)});
+      }
+    }catch(err){ self.postMessage({id,ok:false,error:String(err&&err.message||err)}); }
+  };
+}
+
+(function(){
+'use strict';
+const E = BCEngine();
+const APP_ID = 1089;
+const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N'];
+const SCAN_DEPTH = 10000;
+const SANDBOXED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
+const $ = id => document.getElementById(id);
+
+/* ---------------- helpers ---------------- */
+const isBoom = s => /^BOOM/i.test(s);
+const dirOf = s => isBoom(s) ? 1 : -1;
+const nominal = s => { const m=String(s).match(/(\d+)/); return m?+m[1]:1000; };
+const prettySym = s => (isBoom(s)?'Boom ':'Crash ') + String(s).replace(/^(BOOM|CRASH)/i,'');
+const fin = Number.isFinite;
+const fmt = (v,d=1) => fin(v) ? v.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}) : '—';
+const fmtInt = v => fin(v) ? Math.round(v).toLocaleString('en-US') : '—';
+const pct = (v,d=1) => fin(v) ? (v*100).toFixed(d)+'%' : '—';
+const signed = (v,d=2) => fin(v) ? (v>=0?'+':'')+v.toFixed(d) : '—';
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function rgba(hex,a){ hex=(hex||'#888').replace('#',''); if(hex.length===3) hex=hex.split('').map(c=>c+c).join(''); const n=parseInt(hex,16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+const hhmmss = ep => new Date(ep*1000).toLocaleTimeString('en-GB',{hour12:false});
+function ago(ep){ const s=Math.max(0,Math.round(Date.now()/1000-ep)); if(s<60) return `قبل ${s} ث`; if(s<3600) return `قبل ${Math.floor(s/60)} د`; return `قبل ${Math.floor(s/3600)} س ${Math.floor(s%3600/60)} د`; }
+function shortNum(v,d){ if(!fin(v)) return ''; const a=Math.abs(v); if(a>=10000) return (v/1000).toFixed(0)+'k'; if(a>=1000) return (v/1000).toFixed(1)+'k'; return v.toFixed(a>=100?0:d); }
+function pctRankSorted(sorted,v){ if(!sorted||!sorted.length||!fin(v)) return NaN; let lo=0,hi=sorted.length; while(lo<hi){ const m=(lo+hi)>>1; if(sorted[m]<=v) lo=m+1; else hi=m; } return lo/sorted.length; }
+const FEAT_META = {
+  tss:{name:()=> 'تكات منذ آخر انفجار', d:0},
+  rsi:{name:()=> 'RSI (14 تك)', d:1},
+  z:{name:()=> 'الابتعاد عن EMA50 (σ)', d:1},
+  drift:{name:()=> 'زخم آخر 20 تك (σ)', d:1},
+  streak:{name:s=> isBoom(s)?'تكات هابطة متتالية':'تكات صاعدة متتالية', d:0},
+  vol:{name:()=> 'التذبذب، 50 تك (σ)', d:2}
+};
+const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI','الابتعاد عن EMA50','الزخم','طول السلسلة','التذبذب'];
+
+/* ---------------- state ---------------- */
+const S = { symbol:'BOOM1000', depth:50000, H:20, sens:8, view:'scanner', chartMode:'tick', range:900, scanSort:'prob', customUrl:'', theme:'',
+  symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
+  alerts:{hot:true,spike:true,tss:false,tssPct:90,onlyCur:false,sound:false,notif:false} };
+const stores = new Map();
+function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,version:0,analyzing:false,pendingAnalyze:false,since:0,live:null,loaded:false,buffer:null,prevState:'none',tssAlerted:false,targetDepth:SCAN_DEPTH,extending:false}; }
+function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
+const cur = () => stores.get(S.symbol);
+
+function save(){ try{ localStorage.setItem('bc-radar-v2',JSON.stringify({symbol:S.symbol,depth:S.depth,H:S.H,sens:S.sens,chartMode:S.chartMode,scanSort:S.scanSort,customUrl:S.customUrl,theme:S.theme,alerts:S.alerts})); }catch(e){} }
+function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v2')||'null'); if(o){ ['symbol','depth','H','sens','chartMode','scanSort','customUrl','theme'].forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; } }catch(e){} }
+
+/* ---------------- analysis runner (worker with main-thread fallback) ---------------- */
+const Runner = (()=>{
+  let worker=null, seq=0; const cbs=new Map(), localCache={};
+  function local(type,payload){
+    if(type==='analyze'){ const r=E.analyze(payload.P,payload.T,payload.opts); if(r._cache){ localCache[payload.key]=r._cache; delete r._cache; } return r; }
+    const C=localCache[payload.key]; if(!C) throw new Error('no-cache'); return E.backtest(C,payload.opts);
+  }
+  try{
+    const src=BCEngine.toString()+'\n('+BCWorkerMain.toString()+')();';
+    worker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    worker.onmessage=e=>{ const c=cbs.get(e.data.id); if(!c) return; cbs.delete(e.data.id); e.data.ok?c.res(e.data.result):c.rej(new Error(e.data.error)); };
+    worker.onerror=ev=>{ ev.preventDefault&&ev.preventDefault(); const pend=[...cbs.values()]; cbs.clear(); worker=null;
+      pend.forEach(c=>{ try{ c.res(local(c.type,c.payload)); }catch(err){ c.rej(err); } }); };
+  }catch(e){ worker=null; }
+  function run(type,payload){
+    if(worker) return new Promise((res,rej)=>{ const id=++seq; cbs.set(id,{res,rej,type,payload:type==='analyze'?{key:payload.key,P:payload.P.slice(),T:payload.T.slice(),opts:payload.opts}:payload});
+      worker.postMessage({id,type,payload}, type==='analyze'?[payload.P.buffer,payload.T.buffer]:[]); });
+    return new Promise((res,rej)=>setTimeout(()=>{ try{ res(local(type,payload)); }catch(err){ rej(err); } },0));
+  }
+  return {run, get threaded(){ return !!worker; }};
+})();
+
+const queue=[]; let busy=false;
+function requestAnalysis(sym,priority){
+  const st=stores.get(sym); if(!st||!st.loaded||st.P.length<500) return;
+  if(st.analyzing){ st.pendingAnalyze=true; return; }
+  const k=queue.indexOf(sym); if(k>=0) queue.splice(k,1);
+  priority?queue.unshift(sym):queue.push(sym); pump();
+}
+async function pump(){
+  if(busy||!queue.length) return; busy=true;
+  const sym=queue.shift(), st=stores.get(sym); st.analyzing=true; st.since=0;
+  const ver=st.version, n0=st.P.length, opts={s:dirOf(sym),N:nominal(sym),H:S.H,sens:S.sens,split:.7};
+  try{ const r=await Runner.run('analyze',{key:sym,P:Float64Array.from(st.P),T:Float64Array.from(st.T),opts}); applyAnalysis(st,r,ver,n0); }
+  catch(e){ console.warn('analysis failed',e); }
+  st.analyzing=false; busy=false;
+  if(st.pendingAnalyze){ st.pendingAnalyze=false; requestAnalysis(sym); }
+  pump();
+}
+function applyAnalysis(st,r,ver,n0){
+  if(st.version!==ver){ requestAnalysis(st.sym); return; }
+  st.A=r;
+  if(r.sp){ st.sp=Array.from(r.sp).concat(st.sp.slice(n0)); st.ev=Array.from(r.ev).concat(st.ev.filter(i=>i>=n0)); }
+  st.hot=(r.hot?Array.from(r.hot):new Array(n0).fill(0)).concat(st.hot.slice(n0));
+  computeLive(st);
+  st.prevState=st.live?st.live.state:'none';
+  markScan(st.sym);
+  if(st.sym===S.symbol){ dirty.heavy=true; dirty.chart=true; dirty.kpi=true; }
+  schedule();
+}
+
+/* ---------------- live per-tick state ---------------- */
+function computeLive(st){
+  const n=st.P.length, A=st.A; if(!n){ st.live=null; return; }
+  let last=-1; for(let i=n-1;i>=0;i--) if(st.sp[i]){ last=i; break; }
+  const L={tss:last>=0?n-1-last:NaN,lastIdx:last,state:'none',prob:NaN};
+  if(last>=0){ let b=last; while(b>0 && st.sp[b-1]) b--; let e=last; L.lastSpike={t:st.T[b],size:st.P[e]-(b>0?st.P[b-1]:st.P[b])}; }
+  if(A && !A.insufficient){
+    const mean=A.interval.mean, q=1/mean;
+    L.tssPct=pctRankSorted(A.interval.sorted,L.tss);
+    L.theoH=1-Math.pow(1-q,S.H);
+    L.remTheo=Math.log(0.5)/Math.log(1-q);
+    const rem=[]; for(const v of A.interval.sorted) if(v>L.tss) rem.push(v-L.tss);
+    L.remEmp=rem.length>=3?rem[Math.floor(rem.length/2)]:NaN; L.remN=rem.length;
+    if(A.model){
+      const W=Math.min(n,400), start=n-W; let l2=-1; for(let i=start-1;i>=0;i--) if(st.sp[i]){ l2=i; break; }
+      const ts=E.tailState(st.P.slice(start),Uint8Array.from(st.sp.slice(start)),dirOf(st.sym),A.sig,l2>=0?start-l2:NaN,A.model);
+      L.prob=ts.prob; L.cur=ts.cur; L.contrib=ts.contrib;
+      L.state=!fin(ts.prob)?'none':ts.prob>=A.model.p90?'hot':ts.prob>=A.model.p70?'watch':'normal';
+      L.probPct=pctRankSorted(A.model.dist,ts.prob);
+    }
+  }
+  st.live=L;
+}
+
+/* ---------------- ticks ---------------- */
+function onTick(st,epoch,quote){
+  epoch=+epoch; quote=+quote; const n=st.T.length;
+  if(n && epoch<=st.T[n-1]) return;
+  st.P.push(quote); st.T.push(epoch);
+  const A=st.A, m=st.P.length; let spike=0, start=false;
+  if(A && A.thr && m>1){ spike = dirOf(st.sym)*(quote-st.P[m-2])>A.thr ? 1:0; start = spike && !st.sp[m-2]; }
+  st.sp.push(spike); st.hot.push(0);
+  if(start) st.ev.push(m-1);
+  computeLive(st);
+  if(st.live && st.live.state==='hot') st.hot[m-1]=1;
+  // trim
+  const cap=Math.max(st.targetDepth,SCAN_DEPTH)+5000;
+  if(st.P.length>cap+2000){ const k=st.P.length-cap; st.P.splice(0,k); st.T.splice(0,k); st.sp.splice(0,k); st.hot.splice(0,k); st.ev=st.ev.map(i=>i-k).filter(i=>i>=0); st.version++; }
+  // alerts
+  if(st.live && Date.now()>S.armedAt && st.A){
+    if(start) fireAlert(st,'spike',`انفجار ${signed(st.live.lastSpike?st.live.lastSpike.size:NaN,2)} بعد ${fmtInt(prevGap(st))} تك`);
+    const s=st.live.state;
+    const nowMs=Date.now();
+    if(s==='hot' && st.prevState!=='hot' && nowMs-(st.lastHotAlert||0)>120000){ st.lastHotAlert=nowMs; fireAlert(st,'hot',`دخل المنطقة الساخنة · احتمال ${pct(st.live.prob)} للانفجار خلال ${S.H} تك حسب النموذج`); }
+    if(fin(st.live.tssPct)){ if(st.live.tssPct*100>=S.alerts.tssPct && !st.tssAlerted){ st.tssAlerted=true; fireAlert(st,'tss',`انتظار ${fmtInt(st.live.tss)} تك، أطول من ${pct(st.live.tssPct,0)} من الفواصل`); } if(start) st.tssAlerted=false; }
+  }
+  if(st.live) st.prevState=st.live.state;
+  // analysis cadence
+  st.since++;
+  if(start || st.since>=(st.sym===S.symbol?30:120)) requestAnalysis(st.sym, st.sym===S.symbol);
+  markScan(st.sym);
+  if(st.sym===S.symbol){ chartTick(st,start); dirty.kpi=true; }
+  schedule();
+}
+function prevGap(st){ const e=st.ev; return e.length>1?e[e.length-1]-e[e.length-2]:NaN; }
+
+/* ---------------- render scheduling ---------------- */
+const dirty={scan:new Set(),kpi:false,heavy:false,chart:false,sort:true};
+let rafPending=false, lastSort=0;
+function markScan(sym){ dirty.scan.add(sym); }
+function schedule(){ if(rafPending) return; rafPending=true; (document.hidden?setTimeout:requestAnimationFrame)(flush,document.hidden?500:undefined); }
+function flush(){
+  rafPending=false;
+  if(S.view==='scanner'){ dirty.scan.forEach(renderScanCard); dirty.scan.clear(); if(dirty.sort || Date.now()-lastSort>6000){ sortScanner(); dirty.sort=false; lastSort=Date.now(); } }
+  else dirty.scan.clear();
+  if(S.view==='analysis'){ if(dirty.chart){ renderChart(true); dirty.chart=false; } if(dirty.kpi){ renderKpis(); dirty.kpi=false; } if(dirty.heavy){ renderHeavy(); dirty.heavy=false; } }
+  if(S.view==='lab' && dirty.heavy){ renderLabStatus(); dirty.heavy=false; }
+}
+
+/* ---------------- Deriv websocket ---------------- */
+const ENDPOINTS = [
+  {name:'ws.derivws.com (v3)', url:'wss://ws.derivws.com/websockets/v3?app_id='+APP_ID+'&l=AR'},
+  {name:'api.derivws.com (public)', url:'wss://api.derivws.com/trading/v1/options/ws/public'},
+  {name:'api.derivws.com (public + app_id)', url:'wss://api.derivws.com/trading/v1/options/ws/public?app_id='+APP_ID},
+  {name:'ws.binaryws.com (v3)', url:'wss://ws.binaryws.com/websockets/v3?app_id='+APP_ID+'&l=AR'},
+  {name:'green.derivws.com (v3)', url:'wss://green.derivws.com/websockets/v3?app_id='+APP_ID+'&l=AR'}
+];
+const Live = { ws:null, gen:0, pending:new Map(), reqId:0, pingT:null, closing:false, endpoint:'', diag:[] };
+function setConn(mode,text){ S.mode=mode; $('conn').dataset.mode=mode; $('connText').textContent=text; }
+function wsSend(obj,ws){ ws=ws||Live.ws; return new Promise((res,rej)=>{ if(!ws||ws.readyState!==1) return rej(new Error('closed')); const id=++Live.reqId; Live.pending.set(id,{res,rej}); ws.send(JSON.stringify(Object.assign({},obj,{req_id:id}))); setTimeout(()=>{ if(Live.pending.has(id)){ Live.pending.delete(id); rej(new Error('timeout')); } },20000); }); }
+function endpointList(){ const l=ENDPOINTS.slice(); const cu=(S.customUrl||'').trim(); if(/^wss?:\/\//i.test(cu)) l.unshift({name:'عنوان مخصص',url:cu}); return l; }
+function connect(){
+  Demo.stop(); Live.closing=true; try{ Live.ws&&Live.ws.close(); }catch(e){}
+  Live.diag=[]; const gen=++Live.gen; tryEndpoint(endpointList(),0,gen);
+}
+function tryEndpoint(list,i,gen){
+  if(gen!==Live.gen) return;
+  if(i>=list.length) return Demo.start(failMessage());
+  const ep=list[i]; let ws, decided=false;
+  setConn('connecting',`جارٍ الاتصال بـ Deriv… (${i+1}/${list.length})`);
+  const fail=why=>{ if(decided) return; decided=true; clearTimeout(to); Live.diag.push(`${ep.name}: ${why}`); ws.onclose=null; try{ ws.close(); }catch(e){} tryEndpoint(list,i+1,gen); };
+  try{ ws=new WebSocket(ep.url); }catch(e){ Live.diag.push(`${ep.name}: محجوب من المتصفح (${e.name||'error'})`); return tryEndpoint(list,i+1,gen); }
+  const to=setTimeout(()=>fail('انتهت المهلة دون رد'),9000);
+  ws.onmessage=onWsMessage;
+  ws.onclose=ev=>{ if(!decided) fail(`أُغلق الاتصال (رمز ${ev.code})`); };
+  ws.onopen=async()=>{
+    let r;
+    try{ r=await wsSend({active_symbols:'brief'},ws); }
+    catch(err){ const code=(err&&(err.code||err.message))||''; if(/closed|timeout|AppId|App ID|Auth|Unauthor|Invalid/i.test(code)) return fail(`رفض الخادم الطلب (${code})`); }
+    if(decided||gen!==Live.gen){ try{ ws.close(); }catch(e){} return; }
+    decided=true; clearTimeout(to); Live.ws=ws; Live.closing=false; Live.endpoint=ep.name;
+    $('banner').hidden=true;
+    const list2=((r&&r.active_symbols)||[]).map(x=>({sym:x.symbol||x.underlying_symbol,name:x.display_name||x.underlying_symbol_name||''}))
+      .filter(x=>x.sym && (/^(BOOM|CRASH)/i.test(x.sym) || /boom|crash/i.test(x.name)));
+    clearInterval(Live.pingT); Live.pingT=setInterval(()=>{ if(ws.readyState===1) ws.send('{"ping":1}'); },25000);
+    ws.onclose=()=>{ clearInterval(Live.pingT); Live.pending.forEach(p=>p.rej(new Error('closed'))); Live.pending.clear();
+      if(!Live.closing && Live.ws===ws){ setConn('connecting','انقطع الاتصال، جارٍ إعادة المحاولة…'); setTimeout(()=>{ if(!Live.closing) reconnect(); },3000); } };
+    liveBoot(list2.length?sortSyms(list2.map(x=>x.sym)):null);
+  };
+}
+function onWsMessage(ev){
+  let d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+  if(d.msg_type==='tick' && d.tick){ const st=stores.get(d.tick.symbol); if(st){ if(st.buffer) st.buffer.push(d.tick); else if(st.loaded) onTick(st,d.tick.epoch,d.tick.quote); } }
+  if(d.req_id && Live.pending.has(d.req_id)){ const p=Live.pending.get(d.req_id); Live.pending.delete(d.req_id); d.error?p.rej(d.error):p.res(d); }
+}
+function failMessage(){
+  return SANDBOXED
+    ? 'هذه المعاينة داخل Claude تمنع أي اتصال بخوادم خارجية، لذلك تعرض الصفحة بيانات محاكاة لكل المؤشرات. للبيانات الحية نزّل ملف index.html وافتحه في Chrome أو Edge أو Firefox على جهازك.'
+    : 'تعذّر الاتصال بكل خوادم Deriv من متصفحك، لذلك تُعرض بيانات محاكاة. تحقق من الإنترنت، أو جرّب VPN إن كان Deriv محجوباً في شبكتك، أو أدخل عنوان خادم في الإعدادات (زر الجرس).';
+}
+function sortSyms(l){ return l.slice().sort((a,b)=> (isBoom(a)===isBoom(b)? nominal(b)-nominal(a) : (isBoom(a)?-1:1))); }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchHistory(sym,count,end,onProg){
+  let P=[],T=[],pip=null,remaining=count;
+  while(remaining>0){
+    const cnt=Math.min(5000,remaining); let r, tries=0;
+    for(;;){ try{ r=await wsSend({ticks_history:sym,end,count:cnt,style:'ticks'}); break; }
+      catch(e){ if(e&&/RateLimit/i.test(e.code||'') && tries++<4){ await sleep(1500*tries); continue; } throw e; } }
+    const h=r.history||{}, pr=h.prices||[], tm=h.times||[]; if(r.pip_size!=null) pip=r.pip_size;
+    if(!pr.length) break;
+    P=pr.concat(P); T=tm.concat(T); remaining-=pr.length; end=tm[0]-1;
+    onProg&&onProg(P.length);
+    if(pr.length<cnt) break;
+  }
+  return {P:P.map(Number),T:T.map(Number),pip};
+}
+function inferDec(P,pip){ if(pip!=null && fin(+pip)) return Math.max(0,Math.min(6,Math.round(+pip))); const s=P.slice(-60).map(v=>String(v)); return Math.min(5,Math.max(2,...s.map(v=>(v.split('.')[1]||'').length))); }
+async function liveBoot(list){
+  setConn('connecting','جارٍ تحميل التكات…');
+  if(list){ S.symbols=list; if(!S.symbols.includes(S.symbol)) S.symbol=S.symbols[0]; }
+  ensureStores(); buildScanner(); buildSelects();
+  const order=[S.symbol].concat(S.symbols.filter(s=>s!==S.symbol));
+  let ok=0;
+  for(const sym of order){
+    if(!Live.ws||Live.closing) return;
+    try{ await liveLoad(sym); ok++; }catch(e){ console.warn('load',sym,e); const st=stores.get(sym); st.error=(e&&e.message)||'error'; markScan(sym); schedule(); }
+    if(ok===1){ setConn('live',`مباشر من Deriv`); S.armedAt=Date.now()+10000; }
+  }
+  if(!ok){ Live.diag.push(`${Live.endpoint}: ticks_history فشل لكل المؤشرات`); Demo.start('اتصلت الصفحة بـ Deriv لكن تعذّر تحميل تاريخ المؤشرات. تُعرض بيانات محاكاة.'); return; }
+  if(S.view!=='scanner') ensureDepth(S.symbol);
+}
+async function liveLoad(sym){
+  const st=stores.get(sym); st.buffer=[]; st.loaded=false;
+  Live.ws.send(JSON.stringify({ticks:sym,subscribe:1}));
+  const depth=Math.max(SCAN_DEPTH, sym===S.symbol&&S.view!=='scanner'?S.depth:0);
+  if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}…`);
+  const h=await fetchHistory(sym,depth,'latest',k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}… ${fmtInt(k)} / ${fmtInt(depth)}`); });
+  if(!h.P.length) throw new Error('لا توجد تكات');
+  st.P=h.P; st.T=h.T; st.sp=new Array(h.P.length).fill(0); st.hot=new Array(h.P.length).fill(0); st.ev=[]; st.version++; st.dec=inferDec(h.P,h.pip);
+  st.targetDepth=depth; st.loaded=true;
+  const buf=st.buffer; st.buffer=null; buf.forEach(t=>onTick(st,t.epoch,t.quote));
+  computeLive(st); markScan(sym); if(sym===S.symbol){ dirty.chart=true; dirty.kpi=true; } schedule();
+  requestAnalysis(sym, sym===S.symbol);
+}
+async function reconnect(){
+  // keep stores; connect then backfill the gap for each loaded symbol
+  const gen=++Live.gen; Live.diag=[];
+  const list=endpointList(); let idx=0;
+  const attempt=()=>{ if(gen!==Live.gen) return; if(idx>=list.length){ setConn('connecting','لا اتصال، إعادة المحاولة بعد 15 ث…'); setTimeout(()=>{ if(gen===Live.gen){ idx=0; attempt(); } },15000); return; }
+    const ep=list[idx++]; let ws; try{ ws=new WebSocket(ep.url); }catch(e){ return attempt(); }
+    const to=setTimeout(()=>{ ws.onclose=null; try{ws.close();}catch(e){} attempt(); },9000);
+    ws.onmessage=onWsMessage; ws.onclose=()=>{ clearTimeout(to); attempt(); };
+    ws.onopen=async()=>{ clearTimeout(to); Live.ws=ws; Live.closing=false;
+      ws.onclose=()=>{ clearInterval(Live.pingT); Live.pending.forEach(p=>p.rej(new Error('closed'))); Live.pending.clear(); if(!Live.closing && Live.ws===ws){ setConn('connecting','انقطع الاتصال، جارٍ إعادة المحاولة…'); setTimeout(()=>{ if(!Live.closing) reconnect(); },3000); } };
+      clearInterval(Live.pingT); Live.pingT=setInterval(()=>{ if(ws.readyState===1) ws.send('{"ping":1}'); },25000);
+      for(const st of stores.values()){
+        if(!st.loaded){ try{ await liveLoad(st.sym); }catch(e){} continue; }
+        st.buffer=[]; ws.send(JSON.stringify({ticks:st.sym,subscribe:1}));
+        try{ const r=await wsSend({ticks_history:st.sym,start:st.T[st.T.length-1]+1,end:'latest',count:5000,style:'ticks'}); const h=r.history||{}; (h.prices||[]).forEach((p,k)=>onTick(st,h.times[k],p)); }catch(e){}
+        const b=st.buffer; st.buffer=null; b.forEach(t=>onTick(st,t.epoch,t.quote));
+      }
+      setConn('live','مباشر من Deriv');
+    };
+  };
+  attempt();
+}
+async function ensureDepth(sym){
+  const st=stores.get(sym); if(!st||!st.loaded||st.extending) return;
+  st.targetDepth=Math.max(st.targetDepth,S.depth);
+  const need=S.depth-st.P.length; if(need<=Math.max(200,S.depth*0.02)) return;
+  st.extending=true; if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق لـ ${prettySym(sym)}…`);
+  try{
+    let P,T;
+    if(S.mode==='demo'){ ({P,T}=Demo.history(sym,need,st.T[0]-1,st.P[0])); }
+    else { const h=await fetchHistory(sym,need,st.T[0]-1,k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق… ${fmtInt(st.P.length+k)} / ${fmtInt(S.depth)}`); }); P=h.P; T=h.T; }
+    const k=P.length; if(k){ st.P=P.concat(st.P); st.T=T.concat(st.T); st.sp=new Array(k).fill(0).concat(st.sp); st.hot=new Array(k).fill(0).concat(st.hot); st.ev=st.ev.map(i=>i+k); st.version++; }
+  }catch(e){ console.warn('extend',e); }
+  st.extending=false; if(sym===S.symbol){ dirty.chart=true; schedule(); }
+  requestAnalysis(sym,true);
+}
+
+/* ---------------- demo feed (simulated) ---------------- */
+const Demo = {
+  timer:null,
+  step(prev,sym){ const N=nominal(sym), s=dirOf(sym), jump=N/100+4; if(Math.random()<1/N) return prev+s*jump*(0.5+Math.random()); return prev - s*jump/N + 0.03*(Math.random()+Math.random()+Math.random()-1.5)*1.6; },
+  gen(sym,n,endEpoch,startPrice){ const P=new Array(n),T=new Array(n); let p=startPrice; for(let i=0;i<n;i++){ p=this.step(p,sym); P[i]=+p.toFixed(4); T[i]=endEpoch-n+1+i; } return {P,T}; },
+  history(sym,n,endEpoch,joinPrice){ const g=this.gen(sym,n,endEpoch,0); const off=joinPrice-g.P[n-1]+(dirOf(sym)*nominal(sym)/100)/nominal(sym); g.P=g.P.map(v=>+(v+off).toFixed(4)); return g; },
+  start(msg){
+    Live.closing=true; try{ Live.ws&&Live.ws.close(); }catch(e){} this.stop();
+    setConn('demo','بيانات محاكاة');
+    if(msg!=='keep') showBanner(msg||failMessage());
+    S.symbols=FALLBACK.slice(); if(!S.symbols.includes(S.symbol)) S.symbol=S.symbols[0];
+    stores.clear(); chartSym=null; ensureStores(); buildScanner(); buildSelects();
+    const now=Math.floor(Date.now()/1000);
+    for(const sym of S.symbols){
+      const st=stores.get(sym), depth=sym===S.symbol&&S.view!=='scanner'?Math.max(S.depth,SCAN_DEPTH):SCAN_DEPTH;
+      const g=this.gen(sym,depth,now,isBoom(sym)?8000+Math.random()*4000:5000+Math.random()*4000);
+      Object.assign(st,{P:g.P,T:g.T,sp:new Array(depth).fill(0),hot:new Array(depth).fill(0),ev:[],dec:4,loaded:true,targetDepth:depth}); st.version++;
+      computeLive(st); markScan(sym); requestAnalysis(sym,sym===S.symbol);
+    }
+    dirty.chart=true; dirty.kpi=true; schedule();
+    S.armedAt=Date.now()+15000;
+    this.timer=setInterval(()=>{ for(const st of stores.values()){ const n=st.P.length; onTick(st,st.T[n-1]+1,+this.step(st.P[n-1],st.sym).toFixed(4)); } },1000);
+  },
+  stop(){ clearInterval(this.timer); this.timer=null; }
+};
+function showBanner(t){ $('bannerText').textContent=t; $('diagList').innerHTML=(Live.diag||[]).map(x=>`<li class="num">${esc(x)}</li>`).join(''); $('diag').hidden=!(Live.diag&&Live.diag.length); $('banner').hidden=false; }
+
+/* ---------------- scanner ---------------- */
+function buildScanner(){
+  $('scanGrid').innerHTML=S.symbols.map(sym=>`<a class="scard" href="#analysis" data-sym="${esc(sym)}">
+    <div class="scard-h"><span><i class="kind" style="background:var(${isBoom(sym)?'--up':'--down'})"></i><b>${esc(prettySym(sym))}</b></span><span class="state" data-s="none" data-f="state">جارٍ التحميل</span></div>
+    <div class="price" data-f="price">—</div>
+    <canvas data-f="spark" aria-hidden="true"></canvas>
+    <div class="meter" title="مدة الانتظار نسبة إلى الفواصل السابقة"><i data-f="bar"></i></div>
+    <div class="srow"><span>منذ آخر انفجار</span><span class="num" data-f="tss">—</span></div>
+    <div class="srow"><span>أطول من الفواصل السابقة</span><span class="num" data-f="tssPct">—</span></div>
+    <div class="srow"><span data-f="probLab">احتمال خلال ${S.H} تك (نموذج · نظري)</span><span class="num" data-f="prob">—</span></div>
+    <div class="srow"><span>آخر انفجار</span><span class="num" data-f="last">—</span></div>
+    <div class="srow"><span>متوسط الفاصل · المعلن</span><span class="num" data-f="avg">—</span></div>
+  </a>`).join('');
+  S.symbols.forEach(markScan); dirty.sort=true; schedule();
+}
+function renderScanCard(sym){
+  const st=stores.get(sym), card=document.querySelector(`.scard[data-sym="${CSS.escape(sym)}"]`); if(!st||!card) return;
+  const f=k=>card.querySelector(`[data-f="${k}"]`), L=st.live, A=st.A, n=st.P.length;
+  if(st.error && !st.loaded){ f('state').textContent='تعذّر التحميل'; return; }
+  if(!n) return;
+  f('price').textContent=st.P[n-1].toFixed(st.dec);
+  const stEl=f('state'), s=L?L.state:'none';
+  stEl.dataset.s=A?(A.insufficient?'none':s):'none';
+  stEl.textContent=!A?'جارٍ التحليل':A.insufficient?'بيانات قليلة':s==='hot'?'منطقة ساخنة':s==='watch'?'مراقبة':'عادية';
+  if(card.dataset.s!==s && s==='hot'){ card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+  card.dataset.s=s;
+  if(L){
+    f('tss').textContent=fin(L.tss)?fmtInt(L.tss)+' تك':'—';
+    f('tssPct').textContent=pct(L.tssPct,0);
+    f('bar').style.width=(fin(L.tssPct)?L.tssPct*100:0)+'%';
+    f('bar').style.background=fin(L.tssPct)&&L.tssPct>=0.9?'var(--zone)':'var(--ink-2)';
+    f('prob').textContent=`${pct(L.prob)} · ${pct(L.theoH)}`;
+    f('last').textContent=L.lastSpike?`${signed(L.lastSpike.size,2)} · ${ago(L.lastSpike.t)}`:'—';
+  }
+  if(A && !A.insufficient) f('avg').textContent=`${fmtInt(A.interval.mean)} · ${fmtInt(nominal(sym))}`;
+  drawSpark(f('spark'),st);
+}
+function drawSpark(cv,st){
+  const dpr=window.devicePixelRatio||1, w=cv.clientWidth||260, h=cv.clientHeight||56;
+  if(cv.width!==Math.round(w*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const n=st.P.length, K=Math.min(n,400), a=n-K; if(K<2) return;
+  let mn=Infinity,mx=-Infinity; for(let i=a;i<n;i++){ mn=Math.min(mn,st.P[i]); mx=Math.max(mx,st.P[i]); }
+  const pad=4, sx=i=>(i-a)/(K-1)*(w-2), sy=v=>h-pad-(v-mn)/((mx-mn)||1)*(h-2*pad);
+  ctx.fillStyle=rgba(css('--zone'),.22);
+  for(let i=a;i<n;i++) if(st.hot[i]) ctx.fillRect(sx(i),0,Math.max(1,(w-2)/K),h);
+  ctx.strokeStyle=css('--ink-2'); ctx.lineWidth=1.5; ctx.beginPath();
+  for(let i=a;i<n;i++){ const x=sx(i)+1,y=sy(st.P[i]); i===a?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke();
+  ctx.fillStyle=css(isBoom(st.sym)?'--up':'--down');
+  for(const e of st.ev) if(e>=a){ ctx.beginPath(); ctx.arc(sx(e)+1,sy(st.P[e]),3,0,7); ctx.fill(); }
+}
+function sortScanner(){
+  const grid=$('scanGrid'), cards=[...grid.children];
+  const key=c=>{ const st=stores.get(c.dataset.sym), L=st&&st.live;
+    if(S.scanSort==='name') return S.symbols.indexOf(c.dataset.sym);
+    if(S.scanSort==='tss') return -(L&&fin(L.tssPct)?L.tssPct:-1);
+    return -(L&&fin(L.probPct)?L.probPct:-1); };
+  const sorted=cards.slice().sort((a,b)=>key(a)-key(b));
+  if(sorted.some((c,i)=>c!==cards[i])) sorted.forEach(c=>grid.appendChild(c));
+}
+
+/* ---------------- selects ---------------- */
+function buildSelects(){
+  const opts=`<optgroup label="Boom">${S.symbols.filter(isBoom).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup><optgroup label="Crash">${S.symbols.filter(s=>!isBoom(s)).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup>`;
+  $('symSel').innerHTML=opts; $('labSym').innerHTML=opts; $('symSel').value=S.symbol; $('labSym').value=S.symbol;
+}
+function setSymbol(sym){
+  if(!stores.has(sym)) return; S.symbol=sym; save(); $('symSel').value=sym; $('labSym').value=sym;
+  $('labOut').querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=false;
+  if(S.view!=='scanner') ensureDepth(sym);
+  dirty.chart=true; dirty.kpi=true; dirty.heavy=true; schedule(); applyChartTheme();
+}
+
+/* ---------------- price chart ---------------- */
+let chart, lineS, candS, preS, hotS, chartSym=null;
+function setLoading(t){ const l=$('loading'); if(t){ l.textContent=t; l.hidden=false; } else l.hidden=true; }
+function initChart(){
+  if(!window.LightweightCharts){ setLoading('تعذّر تحميل مكتبة الرسم البياني. تحقق من اتصال الإنترنت ثم أعد فتح الصفحة.'); return false; }
+  chart=LightweightCharts.createChart($('chart'),{autoSize:true,crosshair:{mode:0},timeScale:{timeVisible:true,secondsVisible:true,rightOffset:6},localization:{timeFormatter:t=>hhmmss(t)}});
+  preS=chart.addHistogramSeries({priceScaleId:'zones',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+  hotS=chart.addHistogramSeries({priceScaleId:'zones',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false});
+  chart.priceScale('zones').applyOptions({scaleMargins:{top:0,bottom:0},visible:false});
+  lineS=chart.addLineSeries({lineWidth:2,priceLineVisible:true,lastValueVisible:true,crosshairMarkerRadius:4});
+  candS=chart.addCandlestickSeries({visible:false,priceLineVisible:true});
+  applyChartTheme(); return true;
+}
+function applyChartTheme(){
+  if(chart){
+    const muted=css('--muted'), line=css('--line'), surf=css('--surface');
+    chart.applyOptions({layout:{background:{type:'solid',color:surf},textColor:muted,fontFamily:'IBM Plex Mono, monospace'},grid:{vertLines:{color:rgba(line,.5)},horzLines:{color:rgba(line,.7)}},rightPriceScale:{borderColor:line},timeScale:{borderColor:line}});
+    lineS.applyOptions({color:css('--ink-2')});
+    candS.applyOptions({upColor:css('--up'),downColor:css('--down'),borderUpColor:css('--up'),borderDownColor:css('--down'),wickUpColor:css('--up'),wickDownColor:css('--down')});
+    $('lgSpike').style.background=css(isBoom(S.symbol)?'--up':'--down');
+  }
+  dirty.chart=true; S.symbols.forEach(markScan); schedule();
+}
+function bucketOf(t){ const b=+S.chartMode; return Math.floor(t/b)*b; }
+function preFlags(st){ const n=st.P.length, f=new Uint8Array(n); for(const e of st.ev) for(let j=Math.max(0,e-S.H);j<e;j++) f[j]=1; return f; }
+function renderChart(keep){
+  if(!chart) return; const st=cur(); if(!st||!st.P.length){ return; }
+  if(!st.loaded) return;
+  if(!st.extending) setLoading(null);
+  const n=st.P.length, preCol=rgba(css('--pre'),.24), hotCol=rgba(css('--zone'),.42), spCol=css(isBoom(st.sym)?'--up':'--down');
+  const symChanged=chartSym!==st.sym; chartSym=st.sym;
+  const range=(keep&&!symChanged)?chart.timeScale().getVisibleLogicalRange():null;
+  const pf=preFlags(st);
+  const prec={type:'price',precision:st.dec,minMove:Math.pow(10,-st.dec)};
+  const markers=[]; const pos=isBoom(st.sym)?'belowBar':'aboveBar', shape=isBoom(st.sym)?'arrowUp':'arrowDown';
+  if(S.chartMode==='tick'){
+    const a=Math.max(0,n-60000), line=[], pre=[], hot=[];
+    for(let i=a;i<n;i++){ line.push({time:st.T[i],value:st.P[i]}); if(pf[i]) pre.push({time:st.T[i],value:1,color:preCol}); if(st.hot[i]) hot.push({time:st.T[i],value:1,color:hotCol}); }
+    lineS.applyOptions({visible:true,priceFormat:prec}); candS.applyOptions({visible:false});
+    lineS.setData(line); candS.setData([]); preS.setData(pre); hotS.setData(hot);
+    for(const e of st.ev) if(e>=a) markers.push({time:st.T[e],position:pos,color:spCol,shape,size:1});
+    lineS.setMarkers(markers.slice(-600)); candS.setMarkers([]);
+  } else {
+    const c=[], pre=[], hot=[]; let cb=null, o, h, l, cl, pF=0, hF=0;
+    const pushC=()=>{ c.push({time:cb,open:o,high:h,low:l,close:cl}); if(pF) pre.push({time:cb,value:1,color:preCol}); if(hF) hot.push({time:cb,value:1,color:hotCol}); };
+    for(let i=0;i<n;i++){ const b=bucketOf(st.T[i]), p=st.P[i];
+      if(b!==cb){ if(cb!==null) pushC(); cb=b; o=h=l=cl=p; pF=0; hF=0; if(i>0){ o=st.P[i-1]; h=Math.max(h,o); l=Math.min(l,o); } }
+      else { h=Math.max(h,p); l=Math.min(l,p); cl=p; }
+      if(pf[i]) pF=1; if(st.hot[i]) hF=1; }
+    if(cb!==null) pushC();
+    candS.applyOptions({visible:true,priceFormat:prec}); lineS.applyOptions({visible:false});
+    candS.setData(c); lineS.setData([]); preS.setData(pre); hotS.setData(hot);
+    let lastB=null; for(const e of st.ev){ const b=bucketOf(st.T[e]); if(b!==lastB){ markers.push({time:b,position:pos,color:spCol,shape,size:1}); lastB=b; } }
+    candS.setMarkers(markers.slice(-600)); lineS.setMarkers([]);
+  }
+  if(range) chart.timeScale().setVisibleLogicalRange(range); else showRange(S.range);
+}
+function chartTick(st,spikeStart){
+  if(!chart||S.view!=='analysis'||chartSym!==st.sym) return;
+  const n=st.P.length, t=st.T[n-1], p=st.P[n-1], hotCol=rgba(css('--zone'),.42);
+  try{
+    if(S.chartMode==='tick'){ lineS.update({time:t,value:p}); if(st.hot[n-1]) hotS.update({time:t,value:1,color:hotCol}); }
+    else { const b=bucketOf(t); const data=candS.data(); const last=data[data.length-1];
+      if(last && last.time===b) candS.update({time:b,open:last.open,high:Math.max(last.high,p),low:Math.min(last.low,p),close:p});
+      else candS.update({time:b,open:st.P[n-2]??p,high:Math.max(p,st.P[n-2]??p),low:Math.min(p,st.P[n-2]??p),close:p});
+      if(st.hot[n-1]) hotS.update({time:b,value:1,color:hotCol}); }
+    if(spikeStart) dirty.chart=true;
+  }catch(e){ dirty.chart=true; }
+}
+function showRange(secs){
+  if(!chart) return; const st=cur(); if(!st) return;
+  const per=S.chartMode==='tick'?1:+S.chartMode, total=S.chartMode==='tick'?Math.min(st.P.length,60000):Math.ceil((st.T[st.T.length-1]-st.T[0])/per)+1;
+  const k=secs?Math.ceil(secs/per):0;
+  if(!k||k>=total) chart.timeScale().fitContent(); else chart.timeScale().setVisibleLogicalRange({from:total-k,to:total+4});
+}
+
+/* ---------------- KPIs + factors ---------------- */
+function renderKpis(){
+  const st=cur(); $('kSym').textContent=prettySym(S.symbol); $('kProbLab').textContent=`احتمال انفجار خلال ${S.H} تك`;
+  if(!st||!st.P.length) return;
+  const n=st.P.length, L=st.live||{}, A=st.A;
+  $('kPrice').textContent=st.P[n-1].toFixed(st.dec);
+  const ch=n>1?st.P[n-1]-st.P[n-2]:0; $('kPriceSub').textContent=`آخر تك ${signed(ch,st.dec)} · ${hhmmss(st.T[n-1])}`;
+  if(!A||A.insufficient){ ['kTss','kRem','kProb'].forEach(id=>$(id).textContent='—'); const s=$('kState'); s.dataset.s='none'; s.textContent=!A?'جارٍ التحليل':'بيانات غير كافية'; $('kStateSub').textContent=A?'زد عمق التاريخ أو خفّض حدّ الكشف':' '; $('factors').innerHTML=''; return; }
+  $('kTss').textContent=fmtInt(L.tss);
+  $('kTssBar').style.width=(fin(L.tssPct)?L.tssPct*100:0)+'%';
+  $('kTssSub').textContent=fin(L.tssPct)?`أطول من ${pct(L.tssPct,0)} من الفواصل السابقة (عددها ${fmtInt(A.intervals.length)})`:' ';
+  $('kRem').textContent=fin(L.remEmp)?fmtInt(L.remEmp)+' تك':'—';
+  $('kRemSub').textContent=`نظرياً بلا ذاكرة ${fmtInt(L.remTheo)} تك${fin(L.remN)?` · محسوب من ${L.remN} فاصل تجاوز الانتظار الحالي`:''}`;
+  $('kProb').textContent=pct(L.prob);
+  $('kProbSub').textContent=`حسب النموذج · النظري بلا ذاكرة ${pct(L.theoH)}`;
+  const el=$('kState'); el.dataset.s=L.state;
+  el.innerHTML=(L.state==='hot'?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l2 5h5l-4 3.5 1.6 5.5L8 12l-4.6 3 1.6-5.5L1 6h5z" fill="currentColor"/></svg>':'')+(L.state==='hot'?'منطقة ساخنة':L.state==='watch'?'منطقة مراقبة':L.state==='normal'?'منطقة عادية':'—');
+  $('kScoreBar').style.width=(fin(L.probPct)?L.probPct*100:0)+'%'; $('kScoreBar').style.background=L.state==='normal'?'var(--muted)':'var(--zone)';
+  $('kStateSub').textContent=fin(L.probPct)?`أعلى من ${pct(L.probPct,0)} من التكات السابقة`:' ';
+  if(L.contrib){
+    const items=L.contrib.map((v,k)=>({v,k})).filter(o=>Math.abs(o.v)>=0.08).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,4);
+    $('factors').innerHTML='<span class="muted small">ما يحرّك احتمال النموذج الآن:</span>'+(items.length?items.map(o=>`<span class="factor ${o.v>0?'up':''}" title="الأثر على لوغاريتم الأرجحية">${o.v>0?'▲ يرفع':'▼ يخفض'} · ${esc(X_NAMES[o.k])} <span class="num">${signed(o.v,2)}</span></span>`).join(''):'<span class="factor">لا شيء يُذكر، الاحتمال قريب من المتوسط</span>');
+  }
+}
+
+/* ---------------- SVG helpers ---------------- */
+function sc(d0,d1,r0,r1){ const k=(r1-r0)/((d1-d0)||1); return v=>r0+(v-d0)*k; }
+function ticks(min,max,count){ const span=max-min||1, step0=span/count, mag=Math.pow(10,Math.floor(Math.log10(step0))), err=step0/mag, step=(err>=7.5?10:err>=3.5?5:err>=1.5?2:1)*mag; const out=[]; for(let v=Math.ceil(min/step)*step; v<=max+1e-9; v+=step) out.push(+v.toFixed(10)); return out; }
+function svgWrap(W,H,inner,label){ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${inner}</svg>`; }
+function yAxis(ys,yTicks,L,R,W,fmtY){ return yTicks.map(v=>`<line class="grid" x1="${L}" x2="${W-R}" y1="${ys(v)}" y2="${ys(v)}"/><text x="${L-6}" y="${ys(v)+3}" text-anchor="end">${fmtY(v)}</text>`).join(''); }
+function barPath(x,y0,w,h,r){ r=Math.min(r,Math.abs(h),w/2); if(h<=0.5) return `M${x},${y0}h${w}v-0.5h${-w}Z`; const y=y0-h; return `M${x},${y0}V${y+r}q0,${-r} ${r},${-r}H${x+w-r}q${r},0 ${r},${r}V${y0}Z`; }
+
+/* ---------------- heavy panels ---------------- */
+function renderHeavy(){
+  const st=cur(), A=st&&st.A;
+  const none=msg=>{ ['hazardFig','survFig','multiples','sizeFig','hourFig','rocFig','calibFig'].forEach(id=>$(id).innerHTML=''); $('hazardVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testStats').innerHTML=''; $('econStats').innerHTML=''; $('survNote').textContent=''; $('fpTable').tBodies[0].innerHTML=`<tr><td colspan="5" class="muted">${esc(msg)}</td></tr>`; $('logTable').tBodies[0].innerHTML=''; };
+  if(!A) return none('جارٍ التحليل…');
+  if(A.insufficient) return none('لا توجد انفجارات كافية في العينة. زد عمق التاريخ أو خفّض حدّ الكشف.');
+  renderHazard(st); renderSurvival(st); renderFingerprint(st); renderTest(st); renderMultiples(st); renderEcon(st); renderHours(st); renderLog(st);
+}
+const ICON_OK='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.6 2.5L14 7.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const ICON_EDGE='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l8 15H2z" fill="none" stroke="var(--zone)" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v.5" stroke="var(--zone)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function verdict(el,edge,title,body){ el.dataset.v=edge?'edge':'none'; el.innerHTML=`${edge?ICON_EDGE:ICON_OK}<div><b>${esc(title)}</b><p>${esc(body)}</p></div>`; }
+
+function renderHazard(st){
+  const A=st.A, hz=A.hazard, rows=hz.rows.filter(r=>r.n>=30), avg=A.avgHaz;
+  if(rows.length<3){ $('hazardFig').innerHTML='<p class="empty">لا توجد مشاهدات كافية.</p>'; return; }
+  const W=560,H=250,L=40,R=14,T=14,B=36;
+  const xMax=rows[rows.length-1].from+hz.w, xs=sc(0,xMax,L,W-R);
+  const rel=v=>v/avg, yMax=Math.min(4,Math.max(2,...rows.map(r=>rel(r.hi)).filter(fin))*1.05), ys=sc(0,yMax,H-B,T);
+  let g=yAxis(ys,ticks(0,yMax,4),L,R,W,v=>v.toFixed(1)+'×');
+  const cx=r=>xs(r.from+hz.w/2);
+  g+=`<path class="cifill" d="M${rows.map(r=>`${cx(r)},${ys(Math.min(yMax,rel(r.hi)))}`).join('L')}L${rows.slice().reverse().map(r=>`${cx(r)},${ys(rel(r.lo))}`).join('L')}Z"/>`;
+  g+=`<line class="ref" x1="${L}" x2="${W-R}" y1="${ys(1)}" y2="${ys(1)}"/>`;
+  g+=`<polyline class="ln zone" points="${rows.map(r=>`${cx(r)},${ys(Math.min(yMax,rel(r.h)))}`).join(' ')}"/>`;
+  rows.forEach(r=>{ const tip=`${fmtInt(r.from)}–${fin(r.to)?fmtInt(r.to):'∞'} تك منذ آخر انفجار\nالخطر ×${rel(r.h).toFixed(2)} (نطاق ${rel(r.lo).toFixed(2)}–${rel(r.hi).toFixed(2)})\nالانفجارات: ${fmtInt(r.k)} من ${fmtInt(r.n)} تك`;
+    g+=`<circle class="pt zone hit" r="4.5" cx="${cx(r)}" cy="${ys(Math.min(yMax,rel(r.h)))}" data-tip="${esc(tip)}"/>`; });
+  ticks(0,xMax,6).forEach(v=>{ g+=`<text x="${xs(v)}" y="${H-B+14}" text-anchor="middle">${shortNum(v,0)}</text>`; });
+  g+=`<text x="${W-R}" y="${H-6}" text-anchor="end" class="ar">تكات منذ آخر انفجار</text>`;
+  const L0=st.live; if(L0&&fin(L0.tss)&&L0.tss<=xMax) g+=`<line class="now" x1="${xs(L0.tss)}" x2="${xs(L0.tss)}" y1="${T}" y2="${H-B}"/><text x="${xs(L0.tss)+4}" y="${T+10}" class="lbl ar">الآن</text>`;
+  $('hazardFig').innerHTML=svgWrap(W,H,g,'خطر الانفجار حسب مدة الانتظار');
+  const z=hz.z, r=hz.ratio;
+  if(fin(z)&&z>=2) verdict($('hazardVerdict'),true,`الخطر يرتفع مع الانتظار: ×${r.toFixed(2)}`,`بعد انتظار طويل (أكثر من 1.5 ضعف المتوسط) كان الخطر ×${r.toFixed(2)} مقارنة بالانتظار القصير، و z = ${z.toFixed(2)}. أعد الفحص على عمق تاريخ أكبر قبل الاعتماد عليه.`);
+  else if(fin(z)&&z<=-2) verdict($('hazardVerdict'),true,`الخطر ينخفض مع الانتظار: ×${r.toFixed(2)}`,`الانفجارات تميل للتقارب في هذه العينة (z = ${z.toFixed(2)}).`);
+  else verdict($('hazardVerdict'),false,'لا دليل على أن طول الانتظار يرفع الخطر',`الخطر بعد انتظار طويل ×${fin(r)?r.toFixed(2):'—'} من الخطر بعد انتظار قصير، و z = ${fmt(z,2)} ضمن نطاق الصدفة. هذا ما يتوقع من مؤشر بلا ذاكرة: «تأخّر الانفجار» لا يجعله أقرب.`);
+}
+function renderSurvival(st){
+  const A=st.A, pts=A.surv.pts, maxK=A.surv.maxK, mean=A.interval.mean, q=1/mean;
+  const W=560,H=250,L=40,R=14,T=14,B=36, xs=sc(0,maxK,L,W-R), ys=sc(0,1,H-B,T);
+  let g=yAxis(ys,[0,.25,.5,.75,1],L,R,W,v=>Math.round(v*100)+'%');
+  let d=''; pts.forEach((p,i)=>{ d+= i? `H${xs(p[0])}V${ys(p[1])}` : `M${xs(p[0])},${ys(p[1])}`; });
+  const theo=[]; for(let i=0;i<=80;i++){ const k=maxK*i/80; theo.push(`${xs(k)},${ys(Math.pow(1-q,k))}`); }
+  g+=`<polyline class="ln zone" style="stroke-dasharray:5 4" points="${theo.join(' ')}"/>`;
+  g+=`<path class="ln ink" d="${d}"/>`;
+  ticks(0,maxK,6).forEach(v=>{ g+=`<text x="${xs(v)}" y="${H-B+14}" text-anchor="middle">${shortNum(v,0)}</text>`; });
+  g+=`<text x="${W-R}" y="${H-6}" text-anchor="end" class="ar">تك بين انفجارين</text>`;
+  const L0=st.live; if(L0&&fin(L0.tss)&&L0.tss<=maxK){ const sv=1-pctRankSorted(A.interval.sorted,L0.tss); g+=`<line class="now" x1="${xs(L0.tss)}" x2="${xs(L0.tss)}" y1="${T}" y2="${H-B}"/><text x="${xs(L0.tss)+4}" y="${T+10}" class="lbl ar">الآن: ${Math.round(sv*100)}% تجاوزت</text>`; }
+  const hit=pts.filter((_,i)=>i%6===0).map(p=>`<circle cx="${xs(p[0])}" cy="${ys(p[1])}" r="8" fill="transparent" class="hit" data-tip="${esc(`أطول من ${fmtInt(p[0])} تك: فعلي ${pct(p[1],0)} · نظري ${pct(Math.pow(1-q,p[0]),0)}`)}"/>`).join('');
+  $('survFig').innerHTML=svgWrap(W,H,g+hit,'منحنى البقاء');
+  const I=A.interval;
+  $('survNote').textContent=`عدد الفواصل ${fmtInt(A.intervals.length)} · المتوسط ${fmtInt(I.mean)} تك · الوسيط ${fmtInt(I.median)} · معامل الاختلاف ${I.cv.toFixed(2)}. القيمة القريبة من 1 تعني توزيعاً عشوائياً بلا ذاكرة؛ القيمة الأقل بوضوح من 1 تعني انتظاماً في التوقيت.`;
+}
+function renderFingerprint(st){
+  const A=st.A, tb=$('fpTable').tBodies[0];
+  tb.innerHTML=E.FEATS.map(k=>{
+    const m=FEAT_META[k], fp=A.fingerprint[k], b=A.bins[k]; let best='—', risk='—';
+    if(b){ let j=0; for(let q=1;q<5;q++) if(b.rel[q]>b.rel[j]) j=q; best=`${fmt(b.lo[j],m.d)} → ${fmt(b.hi[j],m.d)}`; const sig=b.ci3[j][0]>1;
+      risk=`<span class="tag ${sig?'hi':'lo'}" title="نطاق الثقة ${b.ci[j][0].toFixed(2)}–${b.ci[j][1].toFixed(2)}">×${b.rel[j].toFixed(2)}${sig?'':' ~'}</span>`; }
+    return `<tr><td>${esc(m.name(st.sym))}</td><td class="n">${fmt(fp.pre,m.d)}</td><td class="n">${fmt(fp.all,m.d)}</td><td class="n">${best}</td><td>${risk}</td></tr>`;
+  }).join('')+`<tr><td colspan="5" class="muted small">العلامة ~ تعني أن الفرق لا يصمد بعد تصحيح تعدد المقارنات (نطاق 99.7%)، أي لا يختلف عن الصدفة.</td></tr>`;
+}
+function renderTest(st){
+  const A=st.A, t=A.test;
+  $('testSub').textContent=`يتعلّم من أول 70% (${fmtInt(A.n*0.7)} تك) ويُختبر على آخر 30%`;
+  if(!t){ verdict($('testVerdict'),false,'لا يمكن تدريب النموذج','عدد الانفجارات في جزء التدريب قليل. زد عمق التاريخ.'); $('testStats').innerHTML=''; $('rocFig').innerHTML=''; $('calibFig').innerHTML=''; return; }
+  const edge = fin(t.z)&&t.z>=2&&t.lift>=1.2&&fin(t.aucZ)&&t.aucZ>=2;
+  if(edge) verdict($('testVerdict'),true,`المنطقة الساخنة تفوقت على الصدفة: ×${t.lift.toFixed(2)}`,`عدد الانفجارات داخل المنطقة الساخنة في بيانات الاختبار ${fmtInt(t.hotSpikes)}، والمتوقع بالصدفة ${fmt(t.expSpikes,1)}. النتيجة دالة إحصائياً على هذه العينة؛ تحقق منها على مؤشرات وأعماق أخرى.`);
+  else verdict($('testVerdict'),false,`لا ميزة موثوقة${fin(t.lift)?`: ×${t.lift.toFixed(2)} من المتوقع`:''}`,`عدد الانفجارات داخل المنطقة الساخنة ${fmtInt(t.hotSpikes)}، والمتوقع بالصدفة ${fmt(t.expSpikes,1)} (z = ${fmt(t.z,2)}). AUC = ${fmt(t.auc,3)} حيث 0.5 تعني تخميناً عشوائياً.`);
+  const rows=[['انفجارات فترة الاختبار',fmtInt(t.evTest)],['AUC (0.5 = عشوائي)',`${fmt(t.auc,3)} ± ${fmt(t.aucSE,3)}`],['الانفجارات داخل المنطقة الساخنة',`${fmtInt(t.hotSpikes)} / ${fmt(t.expSpikes,1)} متوقع`],['التحسّن (Lift)',fin(t.lift)?'×'+t.lift.toFixed(2):'—'],['الدلالة (z)',fmt(t.z,2)],[`معدل الانفجار خلال ${S.H} تك: ساخنة · عام`,`${pct(t.hRate)} · ${pct(t.tBase)}`],['انفجارات سبقتها منطقة ساخنة',`${t.caught} / ${t.evTest}`]];
+  $('testStats').innerHTML=rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
+  // ROC
+  { const W=240,H=200,L=30,R=8,T=18,B=28, xs=sc(0,1,L,W-R), ys=sc(0,1,H-B,T);
+    let g=yAxis(ys,[0,.5,1],L,R,W,v=>v.toFixed(1));
+    g+=`<line class="ref" x1="${xs(0)}" y1="${ys(0)}" x2="${xs(1)}" y2="${ys(1)}"/>`;
+    g+=`<polyline class="ln zone" points="${t.roc.map(p=>`${xs(p[0])},${ys(p[1])}`).join(' ')}"/>`;
+    g+=`<text x="${L}" y="11" class="ar lbl">منحنى ROC · AUC ${fmt(t.auc,2)}</text>`;
+    [0,.5,1].forEach(v=>g+=`<text x="${xs(v)}" y="${H-B+14}" text-anchor="middle">${v}</text>`);
+    $('rocFig').innerHTML=svgWrap(W,H,g,'منحنى ROC'); }
+  // calibration
+  { const W=240,H=200,L=36,R=8,T=18,B=28, mx=Math.max(...t.calib.map(c=>Math.max(c.pred,c.act)),0.01)*1.1, xs=sc(0,mx,L,W-R), ys=sc(0,mx,H-B,T);
+    let g=yAxis(ys,ticks(0,mx,3),L,R,W,v=>Math.round(v*100)+'%');
+    g+=`<line class="ref" x1="${xs(0)}" y1="${ys(0)}" x2="${xs(mx)}" y2="${ys(mx)}"/>`;
+    g+=t.calib.map(c=>`<circle class="pt ink hit" r="4.5" cx="${xs(c.pred)}" cy="${ys(c.act)}" data-tip="${esc(`توقّع النموذج ${pct(c.pred)}\nالفعلي ${pct(c.act)} · ${fmtInt(c.n)} تك`)}"/>`).join('');
+    g+=`<text x="${L}" y="11" class="ar lbl">المعايرة: التوقع مقابل الفعلي</text>`;
+    ticks(0,mx,3).forEach(v=>g+=`<text x="${xs(v)}" y="${H-B+14}" text-anchor="middle">${Math.round(v*100)}%</text>`);
+    $('calibFig').innerHTML=svgWrap(W,H,g,'معايرة النموذج'); }
+}
+function renderMultiples(st){
+  const A=st.A;
+  $('multiples').innerHTML=E.FEATS.map(k=>{
+    const m=FEAT_META[k], b=A.bins[k]; if(!b) return '';
+    const W=260,H=170,L=30,R=6,T=12,B=34, iw=W-L-R;
+    const yMax=Math.min(4,Math.max(1.6,...b.ci.map(c=>c[1]).filter(fin))*1.08), ys=sc(0,yMax,H-B,T), bw=iw/5, gap=8;
+    let g=yAxis(ys,ticks(0,yMax,3),L,R,W,v=>v.toFixed(1)+'×');
+    for(let j=0;j<5;j++){
+      const r=b.rel[j]||0, x=L+j*bw+gap/2, w=bw-gap, sig=b.ci3[j][0]>1, y0=ys(0);
+      const tip=`${m.name(st.sym)}: ${fmt(b.lo[j],m.d)} → ${fmt(b.hi[j],m.d)}\nالخطر ×${r.toFixed(2)} (نطاق ${b.ci[j][0].toFixed(2)}–${b.ci[j][1].toFixed(2)})\nالانفجارات: ${fmtInt(b.hits[j])} من ${fmtInt(b.cnt[j])} تك`;
+      g+=`<path class="bar hit${sig?' hot':''}" d="${barPath(x,y0,w,y0-ys(Math.min(r,yMax)),4)}" data-tip="${esc(tip)}"/>`;
+      g+=`<line class="whisk" x1="${x+w/2}" x2="${x+w/2}" y1="${ys(Math.min(yMax,b.ci[j][1]))}" y2="${ys(b.ci[j][0])}"/>`;
+      g+=`<text x="${x+w/2}" y="${H-B+13}" text-anchor="middle">${esc(shortNum(b.lo[j],m.d))}</text><text x="${x+w/2}" y="${H-B+24}" text-anchor="middle">${esc(shortNum(b.hi[j],m.d))}</text>`;
+    }
+    g+=`<line class="ref" x1="${L}" x2="${W-R}" y1="${ys(1)}" y2="${ys(1)}"/>`;
+    return `<div class="mult"><h3>${esc(m.name(st.sym))}</h3><div class="figure">${svgWrap(W,H,g,m.name(st.sym))}</div></div>`;
+  }).join('');
+}
+function renderEcon(st){
+  const A=st.A, e=A.econ, dec=Math.min(st.dec,3);
+  const rows=[['وسيط حجم الانفجار',fmt(e.spikeMed,2)+' نقطة'],['متوسط · أكبر انفجار',`${fmt(e.spikeMean,2)} · ${fmt(e.spikeMax,2)}`],['الانحدار لكل تك (متوسط)',signed(e.driftPerTick,4)],['الانحدار خلال فاصل متوسط',signed(e.driftPerInterval,2)+' نقطة'],['التوازن (الانفجار ÷ الانحدار)',fin(e.balance)?'×'+e.balance.toFixed(2):'—']];
+  $('econStats').innerHTML=rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')+`<dt style="grid-column:1/-1;font-size:.8rem">التوازن القريب من ×1 يعني أن ما يكسبه الانفجار يخسره الانحدار بين الانفجارات؛ لا يميل المؤشر لصالح أي اتجاه على المدى الطويل.</dt>`;
+  const sizes=e.sizes.slice().sort((a,b)=>a-b); if(sizes.length<3){ $('sizeFig').innerHTML=''; return; }
+  const W=520,H=170,L=30,R=8,T=10,B=28, mn=sizes[0], mx=sizes[sizes.length-1], nb=Math.min(18,Math.max(6,Math.round(Math.sqrt(sizes.length)*1.5))), bw=(mx-mn)/nb||1;
+  const cnt=new Array(nb).fill(0); sizes.forEach(v=>cnt[Math.min(nb-1,Math.floor((v-mn)/bw))]++);
+  const ym=Math.max(...cnt)*1.1, ys=sc(0,ym,H-B,T), xw=(W-L-R)/nb;
+  let g=yAxis(ys,ticks(0,ym,3).filter(v=>Number.isInteger(v)),L,R,W,v=>v);
+  cnt.forEach((c,k)=>{ const x=L+k*xw+1, y0=ys(0); g+=`<path class="bar hit ${isBoom(st.sym)?'up':'down'}" d="${barPath(x,y0,xw-2,y0-ys(c),3)}" data-tip="${esc(`${fmt(mn+k*bw,2)}–${fmt(mn+(k+1)*bw,2)} نقطة · العدد ${c}`)}"/>`; if(k%Math.ceil(nb/6)===0) g+=`<text x="${x}" y="${H-B+14}" text-anchor="middle">${fmt(mn+k*bw,1)}</text>`; });
+  g+=`<text x="${W-R}" y="${H-4}" text-anchor="end" class="ar">حجم الانفجار (نقاط)</text>`;
+  $('sizeFig').innerHTML=svgWrap(W,H,g,'توزيع حجم الانفجار');
+}
+function renderHours(st){
+  const A=st.A, rows=A.hours.filter(r=>r.ticks>=200), avg=A.avgHaz;
+  if(rows.length<2){ $('hourFig').innerHTML='<p class="empty">التاريخ أقصر من أن يغطي ساعات اليوم.</p>'; return; }
+  const W=560,H=200,L=34,R=8,T=10,B=28, xw=(W-L-R)/24;
+  const yMax=Math.min(5,Math.max(2,...rows.map(r=>r.hi/avg).filter(fin))*1.05), ys=sc(0,yMax,H-B,T);
+  let g=yAxis(ys,ticks(0,yMax,4),L,R,W,v=>v.toFixed(1)+'×');
+  rows.forEach(r=>{ const x=L+r.h*xw+2, w=xw-4, rel=r.rate/avg, y0=ys(0), sig=r.lo3/avg>1;
+    g+=`<path class="bar hit${sig?' hot':''}" d="${barPath(x,y0,w,y0-ys(Math.min(rel,yMax)),3)}" data-tip="${esc(`الساعة ${String(r.h).padStart(2,'0')}:00 UTC\nالمعدل ×${rel.toFixed(2)} (نطاق ${(r.lo/avg).toFixed(2)}–${(r.hi/avg).toFixed(2)})\nالانفجارات: ${r.spikes} من ${fmtInt(r.ticks)} تك`)}"/>`;
+    g+=`<line class="whisk" x1="${x+w/2}" x2="${x+w/2}" y1="${ys(Math.min(yMax,r.hi/avg))}" y2="${ys(r.lo/avg)}"/>`; });
+  for(let h=0;h<24;h+=3) g+=`<text x="${L+h*xw+xw/2}" y="${H-B+14}" text-anchor="middle">${String(h).padStart(2,'0')}</text>`;
+  g+=`<line class="ref" x1="${L}" x2="${W-R}" y1="${ys(1)}" y2="${ys(1)}"/>`;
+  $('hourFig').innerHTML=svgWrap(W,H,g,'معدل الانفجار حسب الساعة');
+}
+function renderLog(st){
+  const A=st.A, rows=A.logs.slice(-40).reverse();
+  $('logTable').tBodies[0].innerHTML=rows.length?rows.map(r=>`<tr><td class="n">${hhmmss(r.t)}</td><td class="n" style="color:var(${isBoom(st.sym)?'--up':'--down'})">${signed(r.size,2)}</td><td class="n">${fmtInt(r.gap)}</td><td class="n">${fmt(r.rsi,1)}</td><td class="n">${fmt(r.drift,1)}</td><td class="n">${pct(r.prob)}</td><td>${r.hotBefore?'<span class="tag hi">نعم</span>':'<span class="tag lo">لا</span>'}</td></tr>`).join(''):'<tr><td colspan="7" class="muted">لا توجد انفجارات.</td></tr>';
+}
+
+/* ---------------- lab ---------------- */
+function renderLabStatus(){ const st=cur(); $('labRun').disabled=!(st&&st.A&&!st.A.insufficient); }
+function labOpts(){ return {dir:$('labDir').value,rule:$('labRule').value,tssPct:Math.min(.99,Math.max(.1,(+$('labTss').value||80)/100)),rsiOp:$('labRsiOp').value,rsiLv:+$('labRsi').value||30,
+  maxHold:Math.max(1,+$('labHold').value||60),stop:Math.max(0,+$('labStop').value||0),cost:Math.max(0,+$('labCost').value||0),cooldown:Math.max(0,+$('labCool').value||0),oos:$('labOos').checked,runs:200}; }
+async function runLab(){
+  const st=cur(); if(!st||!st.A||st.A.insufficient){ toast('انتظر حتى يكتمل تحليل المؤشر'); return; }
+  const o=labOpts(); $('labProg').hidden=false; $('labRun').disabled=true;
+  try{ const r=await Runner.run('backtest',{key:S.symbol,opts:o}); renderLab(st,r,o); }
+  catch(e){ toast('تعذّر تشغيل الاختبار: '+e.message); }
+  $('labProg').hidden=true; $('labRun').disabled=false;
+}
+function renderLab(st,r,o){
+  const out=$('labOut'); out.querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=true;
+  const edge=r.pctRank>=0.95&&r.total>0;
+  const ruleTxt={zone:'عند المنطقة الساخنة',tss:`بعد انتظار أطول من ${Math.round(o.tssPct*100)}% من الفواصل (${fmtInt(r.tssThr)} تك)`,rsi:`عندما RSI ${o.rsiOp==='<'?'أقل من':'أكبر من'} ${o.rsiLv}`,always:'دائماً'}[o.rule];
+  const sec=document.createElement('div'); sec.dataset.lab='1'; sec.className='view';
+  const k=[['الصفقات',fmtInt(r.nT)],['نسبة الربح',pct(r.winRate,0)],['صافي النقاط',signed(r.total,2)],['متوسط الصفقة',signed(r.avg,3)],['عامل الربح',fin(r.pf)?r.pf.toFixed(2):r.pf===Infinity?'∞':'—'],['أقصى تراجع',fmt(r.mdd,2)],['متوسط المدة',fmtInt(r.avgHold)+' تك'],['أغلقت بانفجار',fmtInt(r.spikesHit)]];
+  sec.innerHTML=`<div class="verdict" data-v="${edge?'edge':'none'}">${edge?ICON_EDGE:ICON_OK}<div><b>${edge?`القاعدة تفوقت على ${pct(r.pctRank,0)} من المحاولات العشوائية`:`القاعدة لم تتفوق على الصدفة: أفضل من ${pct(r.pctRank,0)} فقط من المحاولات العشوائية`}</b>
+    <p>${esc(`${prettySym(st.sym)} · ${o.dir==='spike'?'مع الانفجار':'مع الانحدار'} · ${ruleTxt} · ${o.oos?'خارج العينة':'كل البيانات'} · ${hhmmss(r.tStart)}–${hhmmss(r.tEnd)}. وسيط المحاولات العشوائية ${signed(r.randMedian,2)} نقطة. ${edge?'تحقق من النتيجة على مؤشرات وأعماق أخرى قبل الاعتماد عليها.':'نتيجة أي قاعدة تقع داخل نطاق الحظ لا تعني شيئاً، ربحاً كانت أو خسارة.'}`)}</p></div></div>
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val">${esc(x[1])}</span></div>`).join('')}</section>
+    <div class="grid2 wide-start">
+      <section class="card"><div class="card-head"><h3>منحنى الرصيد مقابل نطاق الحظ</h3></div><div class="figure scroll" dir="ltr">${labEquity(r)}</div>
+        <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>القاعدة</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>90% من المحاولات العشوائية</span><span><i class="sw dash"></i>وسيط العشوائي</span></div></section>
+      <section class="card"><div class="card-head"><h3>توزيع نتائج 200 محاولة عشوائية</h3></div><div class="figure" dir="ltr">${labDist(r)}</div></section>
+    </div>
+    <section class="card"><div class="card-head"><h3>آخر الصفقات</h3></div><div class="tbl-wrap"><table><thead><tr><th>الدخول</th><th>المدة</th><th>سبب الخروج</th><th>النتيجة</th></tr></thead><tbody>${r.trades.map(t=>`<tr><td class="n">${hhmmss(t.t)}</td><td class="n">${fmtInt(t.hold)}</td><td>${{spike:'انفجار',stop:'وقف خسارة',time:'انتهاء المدة'}[t.why]}</td><td class="n" style="color:var(${t.pnl>=0?'--up':'--down'})">${signed(t.pnl,3)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">لا صفقات.</td></tr>'}</tbody></table></div></section>`;
+  out.appendChild(sec);
+}
+function labEquity(r){
+  const W=620,H=260,L=48,R=10,T=12,B=30, n=r.curve.length, xs=sc(0,n-1,L,W-R);
+  const all=r.curve.concat(r.band.p5,r.band.p95), mn=Math.min(0,...all), mx=Math.max(0,...all), padv=(mx-mn)*0.06||1, ys=sc(mn-padv,mx+padv,H-B,T);
+  let g=yAxis(ys,ticks(mn-padv,mx+padv,5),L,R,W,v=>shortNum(v,1));
+  g+=`<path class="bandfill" d="M${r.band.p95.map((v,i)=>`${xs(i)},${ys(v)}`).join('L')}L${r.band.p5.map((v,i)=>[i,v]).reverse().map(([i,v])=>`${xs(i)},${ys(v)}`).join('L')}Z"/>`;
+  g+=`<polyline class="ln muted" style="stroke-dasharray:4 3;stroke-width:1.5" points="${r.band.p50.map((v,i)=>`${xs(i)},${ys(v)}`).join(' ')}"/>`;
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${ys(0)}" y2="${ys(0)}"/>`;
+  g+=`<polyline class="ln zone" points="${r.curve.map((v,i)=>`${xs(i)},${ys(v)}`).join(' ')}"/>`;
+  g+=`<circle class="pt zone" r="4.5" cx="${xs(n-1)}" cy="${ys(r.curve[n-1])}"/>`;
+  [0,Math.floor((n-1)/2),n-1].forEach(i=>g+=`<text x="${xs(i)}" y="${H-B+16}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${hhmmss(r.sampleT[i])}</text>`);
+  for(let i=0;i<n;i+=10) g+=`<rect x="${xs(i)-6}" y="${T}" width="12" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`${hhmmss(r.sampleT[i])}\nالقاعدة ${signed(r.curve[i],2)}\nالعشوائي: ${signed(r.band.p5[i],2)} إلى ${signed(r.band.p95[i],2)}`)}"/>`;
+  return svgWrap(W,H,g,'منحنى الرصيد');
+}
+function labDist(r){
+  const v=r.randTotals, W=360,H=220,L=30,R=10,T=14,B=30, mn=Math.min(v[0],r.total), mx=Math.max(v[v.length-1],r.total), nb=20, bw=(mx-mn)/nb||1;
+  const cnt=new Array(nb).fill(0); v.forEach(x=>cnt[Math.min(nb-1,Math.floor((x-mn)/bw))]++);
+  const ym=Math.max(...cnt)*1.15, ys=sc(0,ym,H-B,T), xs=sc(mn,mx,L,W-R), xw=(W-L-R)/nb;
+  let g=yAxis(ys,ticks(0,ym,3).filter(Number.isInteger),L,R,W,x=>x);
+  cnt.forEach((c,k)=>{ const x=L+k*xw+1, y0=ys(0); g+=`<path class="bar hit" d="${barPath(x,y0,xw-2,y0-ys(c),2)}" data-tip="${esc(`${signed(mn+k*bw,1)} إلى ${signed(mn+(k+1)*bw,1)}: عدد المحاولات ${c}`)}"/>`; });
+  g+=`<line class="now" style="stroke:var(--zone)" x1="${xs(r.total)}" x2="${xs(r.total)}" y1="${T}" y2="${H-B}"/><text x="${xs(r.total)}" y="${T-2}" text-anchor="middle" class="lbl ar">القاعدة</text>`;
+  ticks(mn,mx,4).forEach(x=>g+=`<text x="${xs(x)}" y="${H-B+14}" text-anchor="middle">${shortNum(x,1)}</text>`);
+  g+=`<text x="${W-R}" y="${H-3}" text-anchor="end" class="ar">صافي النقاط</text>`;
+  return svgWrap(W,H,g,'توزيع النتائج العشوائية');
+}
+
+/* ---------------- alerts ---------------- */
+const alertLog=[]; let unread=0, audio=null;
+function fireAlert(st,kind,text){
+  if(!S.alerts[kind]) return; if(S.alerts.onlyCur && st.sym!==S.symbol) return;
+  alertLog.unshift({t:Date.now(),sym:st.sym,kind,text}); if(alertLog.length>100) alertLog.pop();
+  unread++; $('alertBadge').textContent=unread>99?'99+':String(unread); $('alertBadge').hidden=false;
+  if(!$('drawer').hidden) renderAlertLog();
+  const label=`${prettySym(st.sym)}${S.mode==='demo'?' (محاكاة)':''}`;
+  toast(`${label} · ${text}`);
+  if(S.alerts.sound) beep(kind);
+  if(S.alerts.notif && 'Notification' in window && Notification.permission==='granted' && document.hidden){ try{ new Notification('رادار الانفجار · '+label,{body:text,tag:st.sym+kind}); }catch(e){} }
+  if(document.hidden) document.title='● '+baseTitle;
+}
+const baseTitle=document.title;
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) document.title=baseTitle; });
+function beep(kind){ try{ if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)(); const t0=audio.currentTime; const tones=kind==='spike'?[880,1320]:kind==='hot'?[660]:[520];
+  tones.forEach((f,i)=>{ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.16); g.gain.exponentialRampToValueAtTime(0.25,t0+i*0.16+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.16+0.15); o.connect(g).connect(audio.destination); o.start(t0+i*0.16); o.stop(t0+i*0.16+0.16); }); }catch(e){} }
+function toast(text){ const el=document.createElement('div'); el.className='toast'; el.textContent=text; $('toasts').appendChild(el); while($('toasts').children.length>3) $('toasts').firstChild.remove(); setTimeout(()=>el.remove(),6000); }
+function renderAlertLog(){ $('alertLog').innerHTML=alertLog.length?alertLog.map(a=>`<li><time>${new Date(a.t).toLocaleTimeString('en-GB',{hour12:false})} · ${esc(prettySym(a.sym))}</time><span>${esc(a.text)}</span></li>`).join(''):'<li class="muted">لا توجد تنبيهات بعد.</li>'; }
+function openDrawer(open){ $('drawer').hidden=!open; $('scrim').hidden=!open; if(open){ unread=0; $('alertBadge').hidden=true; renderAlertLog(); $('closeDrawer').focus(); } }
+
+/* ---------------- export ---------------- */
+async function saveFile(name,text){
+  try{ if(window.claude&&window.claude.use){ const dl=await window.claude.use('downloads'); if(dl){ await dl.save({filename:name,data:'\ufeff'+text}); toast('تم حفظ الملف'); return; } } }
+  catch(e){ if(e&&e.code==='declined') return; }
+  try{ const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'})); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),5000); }
+  catch(e){ toast('تعذّر حفظ الملف في هذه الصفحة'); }
+}
+function exportSpikes(){
+  const st=cur(); if(!st||!st.ev.length){ toast('لا توجد انفجارات للتصدير'); return; }
+  const logs=new Map(((st.A&&st.A.logs)||[]).map(l=>[l.t,l]));
+  const lines=['time_utc,epoch,size,ticks_since_previous,rsi_before,drift_before,model_prob_before'];
+  st.ev.forEach((e,k)=>{ let end=e; while(end+1<st.P.length&&st.sp[end+1]) end++; const l=logs.get(st.T[e])||{};
+    lines.push([new Date(st.T[e]*1000).toISOString(),st.T[e],(st.P[end]-st.P[e-1]).toFixed(4),k?e-st.ev[k-1]:'',fin(l.rsi)?l.rsi.toFixed(2):'',fin(l.drift)?l.drift.toFixed(3):'',fin(l.prob)?l.prob.toFixed(5):''].join(',')); });
+  saveFile(`${st.sym}-spikes.csv`,lines.join('\n'));
+}
+function exportTicks(){
+  const st=cur(); if(!st||!st.P.length) return;
+  const lines=['epoch,quote,spike']; for(let i=0;i<st.P.length;i++) lines.push(`${st.T[i]},${st.P[i]},${st.sp[i]?1:0}`);
+  saveFile(`${st.sym}-ticks.csv`,lines.join('\n'));
+}
+
+/* ---------------- router + events ---------------- */
+function route(){
+  const h=(location.hash||'').slice(1), v=['scanner','analysis','lab'].includes(h)?h:'scanner';
+  S.view=v; ['scanner','analysis','lab'].forEach(x=>$('view-'+x).hidden=x!==v);
+  document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.view===v)); document.querySelectorAll('.tabs a').forEach(a=>{ if(a.dataset.view===v) a.setAttribute('aria-current','page'); });
+  if(v!=='scanner'){ ensureDepth(S.symbol); dirty.chart=true; dirty.kpi=true; dirty.heavy=true; }
+  else { S.symbols.forEach(markScan); dirty.sort=true; }
+  schedule();
+}
+window.addEventListener('hashchange',route);
+document.addEventListener('click',e=>{
+  const card=e.target.closest('.scard'); if(card){ setSymbol(card.dataset.sym); return; }
+  const mb=e.target.closest('#modeSeg button'); if(mb){ S.chartMode=mb.dataset.mode; save(); document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b===mb)); chartSym=null; dirty.chart=true; schedule(); return; }
+  const rb=e.target.closest('#rangeSeg button'); if(rb){ S.range=+rb.dataset.range; document.querySelectorAll('#rangeSeg button').forEach(b=>b.setAttribute('aria-pressed',b===rb)); showRange(S.range); return; }
+});
+$('symSel').addEventListener('change',e=>setSymbol(e.target.value));
+$('labSym').addEventListener('change',e=>setSymbol(e.target.value));
+$('depth').addEventListener('change',e=>{ S.depth=+e.target.value; save(); ensureDepth(S.symbol); });
+const reanalyzeAll=()=>{ S.symbols.forEach(s=>requestAnalysis(s,s===S.symbol)); };
+$('horizon').addEventListener('change',e=>{ S.H=+e.target.value; save(); document.querySelectorAll('[data-f="probLab"]').forEach(n=>n.textContent=`احتمال خلال ${S.H} تك (نموذج · نظري)`); reanalyzeAll(); });
+$('sens').addEventListener('change',e=>{ S.sens=+e.target.value; save(); reanalyzeAll(); });
+$('scanSort').addEventListener('change',e=>{ S.scanSort=e.target.value; save(); dirty.sort=true; schedule(); });
+$('retry').addEventListener('click',()=>{ setLoading('جارٍ الاتصال…'); connect(); });
+$('wsGo').addEventListener('click',()=>{ S.customUrl=$('wsUrl').value.trim(); save(); openDrawer(false); connect(); });
+$('openDrawer').addEventListener('click',()=>openDrawer(true));
+$('closeDrawer').addEventListener('click',()=>openDrawer(false));
+$('scrim').addEventListener('click',()=>openDrawer(false));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('drawer').hidden) openDrawer(false); });
+$('clearLog').addEventListener('click',()=>{ alertLog.length=0; renderAlertLog(); });
+[['alHot','hot'],['alSpike','spike'],['alTss','tss'],['alOnlyCur','onlyCur']].forEach(([id,k])=>{ $(id).checked=!!S.alerts[k]; $(id).addEventListener('change',e=>{ S.alerts[k]=e.target.checked; save(); }); });
+$('alTssPct').value=S.alerts.tssPct; $('alTssPct').addEventListener('change',e=>{ S.alerts.tssPct=Math.min(99,Math.max(50,+e.target.value||90)); save(); stores.forEach(st=>st.tssAlerted=false); });
+$('alSound').addEventListener('change',e=>{ S.alerts.sound=e.target.checked; if(S.alerts.sound){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume&&audio.resume(); }catch(_){ } } });
+$('alNotif').checked=!!S.alerts.notif;
+$('alNotif').addEventListener('change',async e=>{ S.alerts.notif=e.target.checked; save(); if(S.alerts.notif){ if(!('Notification' in window)){ $('notifNote').textContent='المتصفح لا يدعم الإشعارات.'; return; } try{ const p=await Notification.requestPermission(); $('notifNote').textContent=p==='granted'?'ستصلك الإشعارات عندما تكون الصفحة في الخلفية.':'رفض المتصفح الإشعارات في هذه الصفحة. التنبيهات داخل الصفحة تعمل.'; }catch(_){ $('notifNote').textContent='الإشعارات غير متاحة هنا. التنبيهات داخل الصفحة تعمل.'; } } });
+$('alTest').addEventListener('click',()=>{ const st=cur(); if(st){ const s=S.alerts.hot; S.alerts.hot=true; fireAlert(st,'hot','تنبيه تجريبي'); S.alerts.hot=s; } });
+$('labRun').addEventListener('click',runLab);
+$('labRule').addEventListener('change',e=>{ $('labTssWrap').hidden=e.target.value!=='tss'; $('labRsiWrap').hidden=e.target.value!=='rsi'; });
+$('labTssWrap').hidden=true;
+$('expSpikes').addEventListener('click',exportSpikes);
+$('expTicks').addEventListener('click',exportTicks);
+if(!SANDBOXED){ $('themeBtn').hidden=false; if(S.theme) document.documentElement.dataset.theme=S.theme;
+  $('themeBtn').addEventListener('click',()=>{ const dark=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#0c131e'; S.theme=dark?'light':'dark'; document.documentElement.dataset.theme=S.theme; save(); applyChartTheme(); }); }
+const tip=$('tip');
+document.addEventListener('mousemove',e=>{ const t=e.target.closest&&e.target.closest('[data-tip]');
+  if(!t){ tip.hidden=true; return; } tip.textContent=''; t.dataset.tip.split('\n').forEach((l,i)=>{ if(i) tip.appendChild(document.createElement('br')); tip.appendChild(document.createTextNode(l)); });
+  tip.hidden=false; const w=tip.offsetWidth,h=tip.offsetHeight; let x=e.clientX+14,y=e.clientY+14; if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14; tip.style.left=x+'px'; tip.style.top=y+'px'; });
+const mq=matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener&&mq.addEventListener('change',applyChartTheme);
+new MutationObserver(applyChartTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+setInterval(()=>{ if(S.view==='scanner') { S.symbols.forEach(markScan); schedule(); } },5000);
+
+/* ---------------- boot ---------------- */
+restore();
+$('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('scanSort').value=S.scanSort; $('wsUrl').value=S.customUrl||'';
+document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
+ensureStores(); buildScanner(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');
+connect();
+})();
+</script>
+
+</body>
+</html>
