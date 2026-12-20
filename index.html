@@ -290,6 +290,7 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
       <a href="#analysis" data-view="analysis">التحليل</a>
       <a href="#hunt" data-view="hunt">مخطط الصيد</a>
       <a href="#patterns" data-view="patterns">صائد الأنماط</a>
+      <a href="#journal" data-view="journal">السجل الورقي</a>
       <a href="#lab" data-view="lab">المختبر</a>
     </nav>
     <div class="top-actions">
@@ -366,8 +367,8 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
   <section class="view" id="view-analysis" hidden>
     <div class="controls">
       <div class="ctl"><label for="symSel">المؤشر</label><select id="symSel"></select></div>
-      <div class="ctl"><label for="depth">عمق التاريخ</label>
-        <select id="depth"><option value="20000">20,000 تك (≈ 5.5 ساعة)</option><option value="50000">50,000 تك (≈ 14 ساعة)</option><option value="100000">100,000 تك (≈ 28 ساعة)</option><option value="200000">200,000 تك (≈ 2.3 يوم)</option></select></div>
+      <div class="ctl"><label for="depth">عمق التاريخ (لكل المؤشرات)</label>
+        <select id="depth"><option value="30000">30,000 تك (≈ 8 ساعات)</option><option value="86400">86,400 تك (24 ساعة: أقصى ما يعطيه Deriv)</option><option value="200000">200,000 تك (≈ 2.3 يوم، يتجمع محلياً)</option><option value="400000">400,000 تك (≈ 4.6 يوم، يتجمع محلياً)</option></select></div>
       <div class="ctl"><label for="horizon">نافذة ما قبل الانفجار</label>
         <select id="horizon"><option value="10">10 تكات</option><option value="20">20 تك</option><option value="50">50 تك</option><option value="100">100 تك</option></select></div>
       <div class="ctl"><label for="sens">حدّ كشف الانفجار</label>
@@ -528,6 +529,25 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
     </section>
   </section>
 
+  <!-- ===================== JOURNAL ===================== -->
+  <section class="view" id="view-journal" hidden>
+    <div class="section-title"><h2>السجل الورقي</h2><p>كل ما في الأقسام الأخرى محسوب على الماضي. هنا تختبر خطة على المستقبل: تحدد الخطة الآن، فيسجّل الموقع كل صفقة افتراضية على التكات التي تأتي بعدها، دون مال، ويقارن النتيجة بما توقعه التاريخ للخطة نفسها. إذا أغلقت الصفحة يُستكمل التسجيل عند عودتك من التاريخ المحفوظ، ما دامت الغيبة أقل من 24 ساعة.</p></div>
+    <p class="banner" id="jDemoNote" hidden>السجل الورقي يعمل على بيانات Deriv الحية فقط. افتح الموقع من GitHub Pages أو من ملف index.html على جهازك.</p>
+    <section class="card">
+      <div class="lab-form">
+        <div class="ctl"><label for="jSym">المؤشر</label><select id="jSym"></select></div>
+        <div class="ctl"><label for="jDir">اتجاه الصفقة</label><select id="jDir"><option value="spike">مع الانفجار (صيد)</option><option value="drift">ضد الانفجار</option></select></div>
+        <div class="ctl"><label for="jRule">متى تدخل</label><select id="jRule"><option value="always">باستمرار: صفقة تلو الأخرى</option><option value="after">بعد كل انفجار مباشرة</option><option value="wait">بعد انتظار طويل</option></select></div>
+        <div class="ctl" id="jWaitWrap"><label for="jWait">انتظار أطول من (% من الفواصل)</label><input id="jWait" type="number" min="50" max="99" step="5" value="80"></div>
+        <div class="ctl"><label for="jK">أقصى انتظار K</label><select id="jK"></select></div>
+        <div class="ctl"><label for="jStop">وقف الخسارة (نقاط، 0 = بدون)</label><input id="jStop" type="number" min="0" step="0.5" value="0"></div>
+        <div class="ctl"><label for="jCost">تكلفة كل صفقة (نقاط)</label><input id="jCost" type="number" min="0" step="0.05" value="0"></div>
+        <button type="button" class="btn primary" id="jAdd">ابدأ التسجيل</button>
+      </div>
+    </section>
+    <div id="jList" class="view"><p class="empty" id="jEmpty">لا توجد خطط بعد. ابدأ بخطة أو اثنتين، مثلاً نفس المؤشر مع «باستمرار» و«بعد انتظار طويل»، لترى بنفسك هل يغيّر الانتظار شيئاً.</p></div>
+  </section>
+
   <!-- ===================== LAB ===================== -->
   <section class="view" id="view-lab" hidden>
     <div class="section-title"><h2>مختبر الاستراتيجيات</h2><p>جرّب قاعدة دخول على تاريخ المؤشر، ثم قارن نتيجتها بـ 200 محاولة دخول عشوائية بنفس عدد الصفقات ونفس قواعد الخروج. إذا لم تتفوق القاعدة على معظم المحاولات العشوائية، فنتيجتها حظ وليست ميزة.</p></div>
@@ -578,6 +598,12 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
     <label class="check"><input type="checkbox" id="alNotif"> إشعار المتصفح</label>
     <p class="muted small" id="notifNote"></p>
     <button type="button" class="btn" id="alTest">تجربة التنبيه</button>
+  </fieldset>
+  <fieldset>
+    <legend>التاريخ المحفوظ على جهازك</legend>
+    <p class="small" id="storeInfo">—</p>
+    <p class="muted small">Deriv لا يعطي أكثر من آخر 24 ساعة. الموقع يحفظ كل تك يصله في متصفحك، فيكبر التاريخ مع كل زيارة حتى العمق الذي تختاره في «التحليل». الفجوات حتى 24 ساعة تُملأ من Deriv تلقائياً، والأطول تُوصل دون أن تُحسب انفجاراً.</p>
+    <button type="button" class="btn" id="storeClear">مسح التاريخ المحفوظ</button>
   </fieldset>
   <fieldset>
     <legend>الاتصال</legend>
@@ -997,7 +1023,7 @@ function analyze(P,T,o){
   try{ hunt=huntGrid(P,ev,endOf,s,meanInt); }catch(e){}
   try{ event=eventStudy(d,sp,ev,endOf,D.mu,D.sig,n); }catch(e){}
   try{ seq=seqTests(P,T,sp,ev,endOf,intervals,absSizes,meanInt,n,o.dec); seq.hazard={ratio:hz.ratio,z:hz.z,p:pNorm2(hz.z)}; if(test) seq.model={auc:test.auc,z:test.aucZ,p:pNorm2(test.aucZ)}; if(event) seq.pre={maxZ:Math.max(event.maxZ,event.maxV),p:event.p}; }catch(e){}
-  const span=T[n-1]-T[0], tickRate=span>0?(n-1)/span:1;
+  let span=0, steps=0; for(let i=1;i<n;i++){ const dt=T[i]-T[i-1]; if(dt>0 && dt<=120){ span+=dt; steps++; } } const tickRate=span>0?steps/span:1;
   const hours=Array.from({length:24},(_,h)=>({h,ticks:0,spikes:0}));
   for(let i=0;i<n;i++){ if(sp[i]) continue; hours[new Date(T[i]*1000).getUTCHours()].ticks++; }
   ev.forEach(e=>hours[new Date(T[e]*1000).getUTCHours()].spikes++);
@@ -1111,7 +1137,7 @@ function BCWorkerMain(){
 const E = BCEngine();
 const APP_ID = 1089;
 const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','BOOM200','BOOM150N','BOOM100','BOOM99','BOOM50','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N','CRASH200','CRASH150N','CRASH100','CRASH99','CRASH50'];
-const SCAN_DEPTH = 10000, BOARD_DEPTH = 30000;
+const SCAN_DEPTH = 10000, DEMO_DEPTH = 40000;
 const HUNT_KS = E.HUNT_KS;
 const SANDBOXED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 const $ = id => document.getElementById(id);
@@ -1144,7 +1170,8 @@ const FEAT_META = {
 const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI','الابتعاد عن EMA50','الزخم','طول السلسلة','التذبذب'];
 
 /* ---------------- state ---------------- */
-const S = { symbol:'BOOM1000', depth:50000, H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
+const DEPTHS=[30000,86400,200000,400000];
+const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
   kIdx:HUNT_KS.indexOf(100), cost:0, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
   alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
@@ -1155,7 +1182,7 @@ const cur = () => stores.get(S.symbol);
 
 const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
-function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); } }catch(e){} }
+function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
 /* ---------------- analysis runner (worker with main-thread fallback) ---------------- */
 const Runner = (()=>{
@@ -1186,11 +1213,12 @@ function requestAnalysis(sym,priority){
   const k=queue.indexOf(sym); if(k>=0) queue.splice(k,1);
   priority?queue.unshift(sym):queue.push(sym); pump();
 }
+function stitched(P,T){ const out=Float64Array.from(P); let off=0; for(let i=1;i<P.length;i++){ if(T[i]-T[i-1]>GAP_S) off+=P[i-1]-P[i]; out[i]=P[i]+off; } return out; }
 async function pump(){
   if(busy||!queue.length) return; busy=true;
   const sym=queue.shift(), st=stores.get(sym); st.analyzing=true; st.since=0;
   const ver=st.version, n0=st.P.length, opts={s:dirOf(sym),N:nominal(sym),H:S.H,sens:S.sens,split:.7,dec:st.dec};
-  try{ const r=await Runner.run('analyze',{key:sym,P:Float64Array.from(st.P),T:Float64Array.from(st.T),opts}); applyAnalysis(st,r,ver,n0); }
+  try{ const r=await Runner.run('analyze',{key:sym,P:stitched(st.P,st.T),T:Float64Array.from(st.T),opts}); applyAnalysis(st,r,ver,n0); }
   catch(e){ console.warn('analysis failed',e); }
   st.analyzing=false; busy=false;
   if(st.pendingAnalyze){ st.pendingAnalyze=false; requestAnalysis(sym); }
@@ -1240,14 +1268,14 @@ function onTick(st,epoch,quote){
   if(n && epoch<=st.T[n-1]) return;
   st.P.push(quote); st.T.push(epoch);
   const A=st.A, m=st.P.length; let spike=0, start=false;
-  if(A && A.thr && m>1){ spike = dirOf(st.sym)*(quote-st.P[m-2])>A.thr ? 1:0; start = spike && !st.sp[m-2]; }
+  if(A && A.thr && m>1 && epoch-st.T[m-2]<=GAP_S){ spike = dirOf(st.sym)*(quote-st.P[m-2])>A.thr ? 1:0; start = spike && !st.sp[m-2]; }
   st.sp.push(spike); st.hot.push(0);
   if(start){ st.ev.push(m-1); if(st.A) { addTape({sym:st.sym,t:epoch,size:quote-st.P[m-2],gap:prevGap(st)},true); st.flash=true; } }
   tickCount++;
   computeLive(st);
   if(st.live && st.live.state==='hot') st.hot[m-1]=1;
   // trim
-  const cap=Math.max(st.targetDepth,SCAN_DEPTH)+5000;
+  const cap=Math.max(S.depth,SCAN_DEPTH)+5000;
   if(st.P.length>cap+2000){ const k=st.P.length-cap; st.P.splice(0,k); st.T.splice(0,k); st.sp.splice(0,k); st.hot.splice(0,k); st.ev=st.ev.map(i=>i-k).filter(i=>i>=0); st.version++; }
   // alerts
   if(st.flash){ st.flash=false; const R=rowEls(st.sym); if(R && S.view==='board'){ R.tr.classList.remove('flash'); void R.tr.offsetWidth; R.tr.classList.add('flash'); } }
@@ -1338,23 +1366,103 @@ function failMessage(){
 }
 function sortSyms(l){ return l.slice().sort((a,b)=> (isBoom(a)===isBoom(b)? nominal(b)-nominal(a) : (isBoom(a)?-1:1))); }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* Deriv serves only the last ~24 h of ticks; requests older than that silently return the newest ticks instead. */
+const API_SPAN=86000, GAP_S=120;
+const nowS=()=>Math.floor(Date.now()/1000);
+function lowerBound(a,v){ let lo=0,hi=a.length; while(lo<hi){ const m=(lo+hi)>>1; if(a[m]<v) lo=m+1; else hi=m; } return lo; }
 async function fetchHistory(sym,count,end,onProg){
-  let P=[],T=[],pip=null,remaining=count;
+  let P=[],T=[],pip=null,remaining=count; const floor=nowS()-API_SPAN;
   while(remaining>0){
+    if(end!=='latest' && end<floor) break;
     const cnt=Math.min(5000,remaining); let r, tries=0;
     for(;;){ try{ r=await wsSend({ticks_history:sym,end,count:cnt,style:'ticks'}); break; }
-      catch(e){ if(e&&/RateLimit/i.test(e.code||'') && tries++<4){ await sleep(1500*tries); continue; } throw e; } }
+      catch(e){ if(tries++<4 && !(e&&/InvalidSymbol|MarketIsClosed/i.test(e.code||''))){ await sleep(1500*tries); if(!Live.ws||Live.ws.readyState!==1) throw e; continue; } throw e; } }
     const h=r.history||{}, pr=h.prices||[], tm=h.times||[]; if(r.pip_size!=null) pip=r.pip_size;
     if(!pr.length) break;
+    if(end!=='latest' && +tm[tm.length-1]>end) break; // the server ignored `end`: stop rather than splice in wrong ticks
     // the public API caps each reply (2,000 ticks today), so keep paging backwards until we have enough
     const take=Math.min(pr.length,remaining), a=pr.length-take;
     P=pr.slice(a).concat(P); T=tm.slice(a).concat(T); remaining-=take;
     onProg&&onProg(P.length);
-    const next=tm[0]-1; if(end!=='latest' && next>=end) break; end=next;
+    const next=+tm[0]-1; if(end!=='latest' && next>=end) break; end=next;
   }
   return {P:P.map(Number),T:T.map(Number),pip};
 }
 function inferDec(P,pip){ if(pip!=null && fin(+pip)) return Math.max(0,Math.min(6,Math.round(+pip))); const s=P.slice(-60).map(v=>String(v)); return Math.min(5,Math.max(2,...s.map(v=>(v.split('.')[1]||'').length))); }
+
+/* ---------------- local tick store (IndexedDB, hourly buckets of raw ticks) ---------------- */
+const BUCKET=3600;
+const DB=(()=>{
+  let dbp=null;
+  function open(){ if(dbp) return dbp; dbp=new Promise(res=>{ let r; try{ r=indexedDB.open('bc-radar',1); }catch(e){ return res(null); }
+    r.onupgradeneeded=()=>{ try{ r.result.createObjectStore('chunks',{keyPath:'id'}); }catch(e){} };
+    r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); setTimeout(()=>res(null),5000); }); return dbp; }
+  const key=(sym,b)=>sym+':'+String(b).padStart(9,'0');
+  async function load(sym){ const db=await open(); if(!db) return null; return new Promise(res=>{ try{ const out=[]; const rq=db.transaction('chunks','readonly').objectStore('chunks').openCursor(IDBKeyRange.bound(sym+':',sym+':~'));
+    rq.onsuccess=()=>{ const c=rq.result; if(c){ out.push(c.value); c.continue(); } else res(out); }; rq.onerror=()=>res(null); }catch(e){ res(null); } }); }
+  async function get(id){ const db=await open(); if(!db) return null; return new Promise(res=>{ try{ const rq=db.transaction('chunks','readonly').objectStore('chunks').get(id); rq.onsuccess=()=>res(rq.result||null); rq.onerror=()=>res(null); }catch(e){ res(null); } }); }
+  async function put(recs,dels){ const db=await open(); if(!db) return false; return new Promise(res=>{ try{ const tx=db.transaction('chunks','readwrite'), os=tx.objectStore('chunks'); recs.forEach(r=>os.put(r)); (dels||[]).forEach(k=>os.delete(k)); tx.oncomplete=()=>res(true); tx.onerror=tx.onabort=()=>res(false); }catch(e){ res(false); } }); }
+  async function clear(){ const db=await open(); if(!db) return false; return new Promise(res=>{ try{ const tx=db.transaction('chunks','readwrite'); tx.objectStore('chunks').clear(); tx.oncomplete=()=>res(true); tx.onerror=()=>res(false); }catch(e){ res(false); } }); }
+  return {open,key,load,get,put,clear};
+})();
+async function loadStored(sym){
+  const recs=await DB.load(sym); if(!recs||!recs.length) return null;
+  let P=[],T=[]; const bs=[];
+  for(const r of recs){ bs.push(r.b); for(let i=0;i<r.T.length;i++){ if(T.length && r.T[i]<=T[T.length-1]) continue; T.push(r.T[i]); P.push(r.P[i]); } }
+  if(T.length>S.depth){ const k=T.length-S.depth; P=P.slice(k); T=T.slice(k); }
+  return {P,T,buckets:bs};
+}
+let persistAsked=false;
+async function persistSym(st){
+  if(S.mode!=='live'||!st.loaded||!st.P.length||st.persistBusy||st.hole) return;
+  const n=st.T.length, upTo=st.savedUpTo||0; if(st.T[n-1]<=upTo && !st.unsavedTo) return;
+  st.persistBusy=true;
+  try{
+    if(!persistAsked){ persistAsked=true; try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){} }
+    const i0=lowerBound(st.T,upTo+1), b1=Math.floor(st.T[n-1]/BUCKET), recs=[], bs=new Set();
+    for(let b=Math.floor(st.T[i0]/BUCKET);b<=b1;b++) bs.add(b);
+    if(st.unsavedTo){ for(let b=Math.floor(Math.max(st.T[0],st.unsavedFrom||0)/BUCKET);b<=Math.floor(st.unsavedTo/BUCKET);b++) bs.add(b); }
+    const unsaved0=st.unsavedTo;
+    for(const b of [...bs].sort((x,y)=>x-y)){
+      const lo=lowerBound(st.T,b*BUCKET), hi=lowerBound(st.T,(b+1)*BUCKET); if(hi<=lo) continue;
+      let T=st.T.slice(lo,hi), P=st.P.slice(lo,hi);
+      const old=await DB.get(DB.key(st.sym,b));
+      if(old && old.T.length){ const m=new Map(); for(let k=0;k<old.T.length;k++) m.set(old.T[k],old.P[k]); for(let k=0;k<T.length;k++) m.set(T[k],P[k]); const ks=[...m.keys()].sort((x,y)=>x-y); T=ks; P=ks.map(k=>m.get(k)); }
+      recs.push({id:DB.key(st.sym,b),sym:st.sym,b,P:Float64Array.from(P),T:Uint32Array.from(T)});
+    }
+    const set=new Set(st.dbB||[]); recs.forEach(r=>set.add(r.b)); const all=[...set].sort((x,y)=>x-y);
+    const rate=(st.A&&st.A.tickRate)||1, maxB=Math.ceil(S.depth/(BUCKET*rate))+1, dels=[];
+    while(all.length>maxB){ dels.push(DB.key(st.sym,all.shift())); }
+    if(await DB.put(recs,dels)){ st.dbB=all; st.savedUpTo=st.T[n-1]; if(st.unsavedTo===unsaved0){ st.unsavedTo=0; st.unsavedFrom=Infinity; } Storage.ok=true; } else Storage.ok=false;
+  }catch(e){ Storage.ok=false; }
+  st.persistBusy=false;
+}
+const Storage={ok:null};
+async function persistAll(){ for(const st of stores.values()) await persistSym(st); renderStorageInfo(); }
+setInterval(()=>{ if(S.mode==='live') persistAll(); },30000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && S.mode==='live') persistAll(); });
+function renderStorageInfo(){
+  const el=$('storeInfo'); if(!el) return;
+  let tk=0, old=Infinity, fromDisk=0; for(const st of stores.values()){ if(!st.loaded) continue; tk+=st.P.length; if(st.T.length) old=Math.min(old,st.T[0]); fromDisk+=st.fromDisk||0; }
+  el.textContent = Storage.ok===false ? 'التخزين المحلي غير متاح في هذا المتصفح أو هذه الصفحة؛ يعمل الموقع على آخر 24 ساعة فقط.'
+    : `في الذاكرة ${shortNum(tk,0)} تك${fin(old)?` · أقدمها ${ago(old)}`:''}${fromDisk?` · ${shortNum(fromDisk,0)} منها من التخزين المحلي`:''}. يُحفظ كل 30 ثانية.`;
+}
+/* merge sorted raw arrays by epoch; newer values win on duplicates */
+function mergeSeries(aP,aT,bP,bT){
+  if(!aT.length) return {P:bP.slice(),T:bT.slice()}; if(!bT.length) return {P:aP.slice(),T:aT.slice()};
+  const P=[],T=[]; let i=0,j=0;
+  while(i<aT.length||j<bT.length){
+    if(j>=bT.length || (i<aT.length && aT[i]<bT[j])){ T.push(aT[i]); P.push(aP[i]); i++; }
+    else { if(i<aT.length && aT[i]===bT[j]) i++; T.push(bT[j]); P.push(bP[j]); j++; }
+  }
+  return {P,T};
+}
+function setSeries(st,P,T){
+  if(P.length>S.depth){ const k=P.length-S.depth; P=P.slice(k); T=T.slice(k); }
+  st.P=P; st.T=T; st.sp=new Array(P.length).fill(0); st.hot=new Array(P.length).fill(0); st.ev=[]; st.version++;
+}
+function countGaps(T){ let g=0; for(let i=1;i<T.length;i++) if(T[i]-T[i-1]>GAP_S) g++; return g; }
+
 async function liveBoot(list){
   setConn('connecting','جارٍ تحميل التكات…');
   if(list){ S.symbols=list; if(!S.symbols.includes(S.symbol)) S.symbol=S.symbols[0]; }
@@ -1367,19 +1475,25 @@ async function liveBoot(list){
     if(ok===1){ setConn('live',`مباشر من Deriv`); S.armedAt=Date.now()+10000; }
   }
   if(!ok){ Live.diag.push(`${Live.endpoint}: ticks_history فشل لكل المؤشرات`); Demo.start('اتصلت الصفحة بـ Deriv لكن تعذّر تحميل تاريخ المؤشرات. تُعرض بيانات محاكاة.'); return; }
-  if(S.view!=='board') await ensureDepth(S.symbol);
-  // second pass: deepen every index so the board statistics rest on more spikes
-  for(const sym of order){ if(!Live.ws||Live.closing||S.mode!=='live') return; await ensureDepth(sym,BOARD_DEPTH); }
+  // second pass: fill the hole back to the stored history, then deepen up to the 24 h the API allows
+  for(const sym of order){ if(!Live.ws||Live.closing||S.mode!=='live') return; await ensureDepth(sym); }
+  persistAll();
 }
 async function liveLoad(sym){
-  const st=stores.get(sym); st.buffer=[]; st.loaded=false;
+  const st=stores.get(sym); st.buffer=[]; st.loaded=false; st.ready=false;
+  const stored=await loadStored(sym);
   Live.ws.send(JSON.stringify({ticks:sym,subscribe:1}));
-  const depth=Math.max(SCAN_DEPTH, sym===S.symbol&&S.view!=='board'?S.depth:0);
   if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}…`);
+  const lastS=stored&&stored.T.length?stored.T[stored.T.length-1]:0, gap=nowS()-lastS;
+  // only fetch what is missing when the stored history is recent; otherwise a quick first slice, the rest in pass two
+  const depth=stored && gap<API_SPAN ? Math.max(200,Math.min(SCAN_DEPTH,gap+120)) : SCAN_DEPTH;
   const h=await fetchHistory(sym,depth,'latest',k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}… ${fmtInt(k)} / ${fmtInt(depth)}`); });
-  if(!h.P.length) throw new Error('لا توجد تكات');
-  st.P=h.P; st.T=h.T; st.sp=new Array(h.P.length).fill(0); st.hot=new Array(h.P.length).fill(0); st.ev=[]; st.version++; st.dec=inferDec(h.P,h.pip);
-  st.targetDepth=depth; st.loaded=true;
+  if(!h.P.length && !stored) throw new Error('لا توجد تكات');
+  st.dec=inferDec(h.P.length?h.P:stored.P,h.pip);
+  st.hole=null; st.fromDisk=0;
+  if(stored && (!h.T.length || h.T[0]<=lastS+1)){ const m=mergeSeries(stored.P,stored.T,h.P,h.T); setSeries(st,m.P,m.T); st.fromDisk=stored.T.length; st.savedUpTo=lastS; st.dbB=stored.buckets; }
+  else { setSeries(st,h.P,h.T); if(stored){ st.hole=stored; st.dbB=stored.buckets; st.savedUpTo=lastS; } }
+  st.targetDepth=S.depth; st.loaded=true; st.ready=!st.hole && st.P.length>=Math.min(S.depth,API_SPAN-600);
   const buf=st.buffer; st.buffer=null; buf.forEach(t=>onTick(st,t.epoch,t.quote));
   computeLive(st); markScan(sym); if(sym===S.symbol){ dirty.chart=true; dirty.kpi=true; } schedule();
   requestAnalysis(sym, sym===S.symbol);
@@ -1398,7 +1512,8 @@ async function reconnect(){
       for(const st of stores.values()){
         if(!st.loaded){ try{ await liveLoad(st.sym); }catch(e){} continue; }
         st.buffer=[]; ws.send(JSON.stringify({ticks:st.sym,subscribe:1}));
-        try{ const r=await wsSend({ticks_history:st.sym,start:st.T[st.T.length-1]+1,end:'latest',count:5000,style:'ticks'}); const h=r.history||{}; (h.prices||[]).forEach((p,k)=>onTick(st,h.times[k],p)); }catch(e){}
+        try{ const last=st.T[st.T.length-1], need=Math.min(API_SPAN,nowS()-last+120);
+          const h=await fetchHistory(st.sym,need,'latest'); for(let k=0;k<h.T.length;k++) if(h.T[k]>last) onTick(st,h.T[k],h.P[k]); }catch(e){}
         const b=st.buffer; st.buffer=null; b.forEach(t=>onTick(st,t.epoch,t.quote));
       }
       setConn('live','مباشر من Deriv');
@@ -1406,21 +1521,32 @@ async function reconnect(){
   };
   attempt();
 }
-async function ensureDepth(sym,want){
+/* Fill the hole between the stored history and the fresh slice, then deepen to S.depth (at most the 24 h the API keeps). */
+async function ensureDepth(sym){
   const st=stores.get(sym); if(!st||!st.loaded||st.extending) return;
-  want=Math.max(want||0,S.depth*(sym===S.symbol&&S.view!=='board'?1:0),0); if(!want) return;
-  st.targetDepth=Math.max(st.targetDepth,want);
-  const need=want-st.P.length; if(need<=Math.max(200,want*0.02)) return;
-  st.extending=true; if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق لـ ${prettySym(sym)}…`);
+  st.targetDepth=S.depth;
+  st.extending=true;
   try{
-    let P,T;
-    if(S.mode==='demo'){ ({P,T}=Demo.history(sym,need,st.T[0]-1,st.P[0])); }
-    else { const h=await fetchHistory(sym,need,st.T[0]-1,k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق… ${fmtInt(st.P.length+k)} / ${fmtInt(want)}`); }); P=h.P; T=h.T; }
-    const k=P.length; if(k){ st.P=P.concat(st.P); st.T=T.concat(st.T); st.sp=new Array(k).fill(0).concat(st.sp); st.hot=new Array(k).fill(0).concat(st.hot); st.ev=st.ev.map(i=>i+k); st.version++; }
-  }catch(e){ console.warn('extend',e); }
-  st.extending=false; if(sym===S.symbol){ dirty.chart=true; schedule(); }
-  requestAnalysis(sym,true);
+    if(S.mode==='demo'){
+      const want=Math.min(S.depth,DEMO_DEPTH), need=want-st.P.length;
+      if(need>200){ const {P,T}=Demo.history(sym,need,st.T[0]-1,st.P[0]); prepend(st,P,T); }
+    } else {
+      const floor=nowS()-API_SPAN, target=st.hole?Math.max(st.hole.T[st.hole.T.length-1]+1,floor):floor;
+      let need=Math.min(S.depth-st.P.length, st.T[0]-target);
+      if(need>200){
+        if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق لـ ${prettySym(sym)}…`);
+        const h=await fetchHistory(sym,need,st.T[0]-1,k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق… ${fmtInt(st.P.length+k)} / ${fmtInt(Math.min(S.depth,st.P.length+need))}`); });
+        const keep=st.hole?h.T.findIndex(t=>t>st.hole.T[st.hole.T.length-1]):0;
+        if(keep>=0) prepend(st,h.P.slice(keep),h.T.slice(keep));
+      }
+    }
+  }catch(e){ console.warn('extend',e); if(!st.retryT) st.retryT=setTimeout(()=>{ st.retryT=null; if(S.mode==='live') ensureDepth(sym); },60000); }
+  if(st.hole){ const H=st.hole, k=lowerBound(H.T,st.T[0]); const room=Math.max(0,S.depth-st.P.length); const a=Math.max(0,k-room);
+    if(k-a>0){ prepend(st,H.P.slice(a,k),H.T.slice(a,k),true); st.fromDisk=k-a; } st.hole=null; }
+  st.extending=false; st.ready=true; if(sym===S.symbol){ dirty.chart=true; schedule(); }
+  requestAnalysis(sym,sym===S.symbol);
 }
+function prepend(st,P,T,fromDisk){ const k=P.length; if(!k) return; if(S.mode==='live' && !fromDisk){ st.unsavedTo=Math.max(st.unsavedTo||0,T[k-1]); st.unsavedFrom=Math.min(st.unsavedFrom||Infinity,T[0]); } st.P=P.concat(st.P); st.T=T.concat(st.T); st.sp=new Array(k).fill(0).concat(st.sp); st.hot=new Array(k).fill(0).concat(st.hot); st.ev=st.ev.map(i=>i+k); st.version++; }
 
 /* ---------------- demo feed (simulated) ---------------- */
 const Demo = {
@@ -1436,9 +1562,9 @@ const Demo = {
     stores.clear(); chartSym=null; tape.length=0; tapeKeys.clear(); ensureStores(); buildBoard(); buildSelects();
     const now=Math.floor(Date.now()/1000);
     for(const sym of S.symbols){
-      const st=stores.get(sym), depth=Math.max(BOARD_DEPTH, sym===S.symbol&&S.view!=='board'?S.depth:0);
+      const st=stores.get(sym), depth=Math.min(S.depth,DEMO_DEPTH);
       const g=this.gen(sym,depth,now,isBoom(sym)?8000+Math.random()*4000:5000+Math.random()*4000);
-      Object.assign(st,{P:g.P,T:g.T,sp:new Array(depth).fill(0),hot:new Array(depth).fill(0),ev:[],dec:4,loaded:true,targetDepth:depth}); st.version++;
+      Object.assign(st,{P:g.P,T:g.T,sp:new Array(depth).fill(0),hot:new Array(depth).fill(0),ev:[],dec:4,loaded:true,ready:true,hole:null,targetDepth:depth}); st.version++;
       computeLive(st); markScan(sym); requestAnalysis(sym,sym===S.symbol);
     }
     dirty.chart=true; dirty.kpi=true; schedule();
@@ -1585,8 +1711,8 @@ function renderStrip(){
   if(b){ $('sBest').innerHTML=`${esc(prettySym(b.sym))} · <span class="${edgeCls(bx)}">${signed(bx.ev,2)}</span>`; $('sBestSub').textContent=bx.conf&&bx.z>0?`مؤكدة بعد تصحيح 20 مؤشراً · z ${fmt(bx.z,1)}`:`غير مؤكدة · z ${fmt(bx.z,1)} أقل من ${Z_CONF} المطلوبة لأفضل 20`; }
   const mems=an.map(st=>memState(st.sym)).filter(Boolean);
   $('sMem').textContent=`${mems.filter(m=>m.q<0.05).length} / ${mems.length}`; $('sMemSub').textContent=`ضعيفة قبل التصحيح: ${mems.filter(m=>m.p<0.05&&m.q>=0.05).length}`;
-  const tk=loaded.reduce((a,s)=>a+s.P.length,0), sp=an.reduce((a,s)=>a+s.A.ev.length,0);
-  $('sData').textContent=`${shortNum(tk,0)} تك`; $('sDataSub').textContent=`${fmtInt(sp)} انفجار مكتشف`;
+  const tk=loaded.reduce((a,s)=>a+s.P.length,0), sp=an.reduce((a,s)=>a+s.A.ev.length,0), old=Math.min(...loaded.map(s=>s.T[0]||Infinity));
+  $('sData').textContent=`${shortNum(tk,0)} تك`; $('sDataSub').textContent=`${fmtInt(sp)} انفجار${fin(old)?` · يبدأ ${ago(old)}`:''}`;
 }
 
 /* live spike tape across all indices */
@@ -1600,7 +1726,7 @@ function renderTape(){
 /* ---------------- selects ---------------- */
 function buildSelects(){
   const opts=`<optgroup label="Boom">${S.symbols.filter(isBoom).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup><optgroup label="Crash">${S.symbols.filter(s=>!isBoom(s)).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup>`;
-  ['symSel','labSym','huntSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
+  ['symSel','labSym','huntSym','jSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
 }
 function setSymbol(sym){
   if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym'].forEach(id=>$(id).value=sym);
@@ -1651,6 +1777,8 @@ function renderChart(keep){
     lineS.applyOptions({visible:true,priceFormat:prec}); candS.applyOptions({visible:false});
     lineS.setData(line); candS.setData([]); preS.setData(pre); hotS.setData(hot);
     for(const e of st.ev) if(e>=a) markers.push({time:st.T[e],position:pos,color:spCol,shape,size:1});
+    for(let i=Math.max(1,a);i<n;i++) if(st.T[i]-st.T[i-1]>GAP_S) markers.push({time:st.T[i],position:'aboveBar',color:css('--muted'),shape:'square',size:1,text:'فجوة'});
+    markers.sort((x,y)=>x.time-y.time);
     lineS.setMarkers(markers.slice(-600)); candS.setMarkers([]);
   } else {
     const c=[], pre=[], hot=[]; let cb=null, o, h, l, cl, pF=0, hF=0;
@@ -2085,6 +2213,114 @@ function syncTest(){
   return {obs,exp,z,p:E.pNorm2(z),idx:L.length,spikes:n};
 }
 
+/* ---------------- paper-trading journal: a forward test on ticks that did not exist when the plan was made ---------------- */
+const J={plans:[]};
+const RULES={always:'باستمرار: صفقة تلو الأخرى',after:'بعد كل انفجار مباشرة',wait:'بعد انتظار طويل'};
+function jLoad(){ try{ const o=JSON.parse(localStorage.getItem('bc-journal-v1')||'null'); if(o&&Array.isArray(o.plans)) J.plans=o.plans; }catch(e){} }
+function jSave(){ try{ localStorage.setItem('bc-journal-v1',JSON.stringify({plans:J.plans})); }catch(e){} }
+function planRun(st,plan,from,to,state){
+  const P=st.P,T=st.T,sp=st.sp,dirT=(plan.dir==='spike'?1:-1)*dirOf(st.sym);
+  let open=state&&state.open?{ei:from-1-state.open.held,ep:state.open.ep,t0:state.open.t0}:null;
+  let last=-1; for(let i=from-1;i>=0&&i>=from-400000;i--){ if(i<from-1 && T[i+1]-T[i]>GAP_S) break; if(sp[i]){ last=i; break; } }
+  const trades=[]; let voids=0;
+  for(let i=from;i<to;i++){
+    if(i>0 && T[i]-T[i-1]>GAP_S){ if(open){ voids++; open=null; } last=-1; }
+    if(open){
+      let why='';
+      const runEnd=sp[i] && !(i+1<to && sp[i+1]);
+      if(sp[i] && plan.dir==='spike'){ if(runEnd) why='spike'; }
+      else if(sp[i] && !(i>0&&sp[i-1]) && plan.stop>0) why='stop';
+      if(!why){ const pnl=dirT*(P[i]-open.ep); if(plan.stop>0 && pnl<=-plan.stop) why='stop'; else if(i-open.ei>=plan.K) why='time'; }
+      if(why){ trades.push({t0:open.t0,t1:T[i],pnl:+(dirT*(P[i]-open.ep)-plan.cost).toFixed(5),why,hold:i-open.ei}); open=null; if(sp[i]) last=i; continue; }
+    }
+    if(sp[i]){ last=i; continue; }
+    if(!open){
+      const ok = plan.rule==='always' || (plan.rule==='after' && i>0 && sp[i-1] && T[i]-T[i-1]<=GAP_S) || (plan.rule==='wait' && last>=0 && i-last>=plan.tssThr);
+      if(ok) open={ei:i,ep:P[i],t0:T[i]};
+    }
+  }
+  return {trades,voids,open:open?{t0:open.t0,ep:open.ep,held:(to-1)-open.ei}:null,lastT:to>0?T[to-1]:0};
+}
+function aggOf(trades){ let n=0,s=0,s2=0,w=0; for(const t of trades){ n++; s+=t.pnl; s2+=t.pnl*t.pnl; if(t.pnl>0) w++; } const mean=n?s/n:NaN; return {n,sum:s,sum2:s2,wins:w,mean,sd:n>1?Math.sqrt(Math.max(0,(s2-n*mean*mean)/(n-1))):NaN}; }
+function addPlan(){
+  if(S.mode!=='live'){ toast('السجل الورقي يعمل على بيانات Deriv الحية فقط، لا على المحاكاة'); return; }
+  const sym=$('jSym').value, st=stores.get(sym);
+  if(!st||!st.A||st.A.insufficient||!st.ready){ toast('انتظر حتى يكتمل تحميل المؤشر وتحليله'); return; }
+  const plan={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sym,dir:$('jDir').value,rule:$('jRule').value,K:+$('jK').value||100,
+    stop:Math.max(0,+$('jStop').value||0),cost:Math.max(0,+$('jCost').value||0),waitPct:Math.min(99,Math.max(50,+$('jWait').value||80)),createdAt:st.T[st.T.length-1],stopped:false,trades:[],agg:aggOf([]),voids:0,state:null,lastT:st.T[st.T.length-1]};
+  if(plan.rule==='wait') plan.tssThr=Math.round(E.quant(Float64Array.from(st.A.interval.sorted),plan.waitPct/100));
+  const h=planRun(st,plan,1,st.P.length,null), ha=aggOf(h.trades);
+  plan.hist={n:ha.n,mean:ha.mean,sd:ha.sd,win:ha.n?ha.wins/ha.n:NaN,from:st.T[0],to:plan.createdAt};
+  J.plans.unshift(plan); jSave(); renderJournal(); toast('بدأ التسجيل. النتائج تُحسب على التكات القادمة فقط.');
+}
+function stepJournal(){
+  if(S.mode!=='live') return; let changed=false;
+  for(const plan of J.plans){
+    if(plan.stopped) continue; const st=stores.get(plan.sym); if(!st||!st.loaded||!st.ready||!st.A||st.hole) continue;
+    const n=st.T.length; if(!n||st.T[n-1]<=plan.lastT) continue;
+    let from=lowerBound(st.T,plan.lastT+1), state=plan.state;
+    if(from===0 && st.T[0]>plan.lastT+GAP_S){ state=null; plan.voids+=plan.state&&plan.state.open?1:0; } // ticks were lost for longer than the API keeps
+    const r=planRun(st,plan,Math.max(1,from),n,state);
+    if(r.trades.length){ plan.trades=plan.trades.concat(r.trades); const a=plan.agg; r.trades.forEach(t=>{ a.n++; a.sum+=t.pnl; a.sum2+=t.pnl*t.pnl; if(t.pnl>0) a.wins++; }); a.mean=a.sum/a.n; a.sd=a.n>1?Math.sqrt(Math.max(0,(a.sum2-a.n*a.mean*a.mean)/(a.n-1))):NaN;
+      if(plan.trades.length>3000){ const cut=plan.trades.length-3000; plan.cumBefore=(plan.cumBefore||0)+plan.trades.slice(0,cut).reduce((x,t)=>x+t.pnl,0); plan.trades=plan.trades.slice(cut); } }
+    plan.voids+=r.voids; plan.state={open:r.open}; plan.lastT=r.lastT; changed=true;
+  }
+  if(changed){ jSave(); if(S.view==='journal') renderJournal(); }
+}
+setInterval(stepJournal,4000);
+function jVerdict(p){
+  const a=p.agg, h=p.hist;
+  if(a.n<15) return {cls:'none',t:`يجمع الصفقات: ${a.n} حتى الآن`,b:`يحتاج 15 صفقة على الأقل قبل أي حكم، والأفضل 50 أو أكثر. التاريخ توقّع ${signed(h.mean,3)} نقطة للصفقة.`};
+  const se=Math.sqrt((a.sd*a.sd)/a.n+(h.n>1?(h.sd*h.sd)/h.n:0)), z=(a.mean-h.mean)/se, z0=a.mean/(a.sd/Math.sqrt(a.n));
+  const vs0=fin(z0)?(Math.abs(z0)>=2?(z0>0?'والربح الفعلي فوق الصفر بدلالة إحصائية':'والخسارة الفعلية دون الصفر بدلالة إحصائية'):'والنتيجة الفعلية لا تختلف عن الصفر بعد'):'';
+  if(!fin(z)) return {cls:'none',t:'لا يمكن المقارنة بعد',b:''};
+  if(z<=-2) return {cls:'neg',t:`المستقبل أسوأ من التاريخ: ${signed(a.mean,3)} مقابل ${signed(h.mean,3)} للصفقة`,b:`z = ${fmt(z,2)}. ما قاله التاريخ عن هذه الخطة لم يصمد على ${a.n} صفقة جديدة، ${vs0}.`};
+  if(z>=2) return {cls:'edge',t:`المستقبل أفضل من التاريخ: ${signed(a.mean,3)} مقابل ${signed(h.mean,3)} للصفقة`,b:`z = ${fmt(z,2)} على ${a.n} صفقة، ${vs0}. الحظ الجيد أيضاً يبدو هكذا؛ استمر في التسجيل.`};
+  return {cls:'none',t:`المستقبل يطابق التاريخ: ${signed(a.mean,3)} مقابل ${signed(h.mean,3)} للصفقة`,b:`z = ${fmt(z,2)} على ${a.n} صفقة جديدة، ${vs0}.`};
+}
+function jChart(p){
+  const tr=p.trades; if(tr.length<2) return '<p class="empty">يظهر المنحنى بعد صفقتين.</p>';
+  const W=1100,H=230,L=46,R=10,T=10,B=26, base=p.cumBefore||0, off=p.agg.n-tr.length, cum=[base]; tr.forEach(t=>cum.push(cum[cum.length-1]+t.pnl));
+  const n=cum.length-1, h=p.hist, exp=k=>base+h.mean*k, band=k=>2*(h.sd||0)*Math.sqrt(k);
+  const vals=cum.concat([exp(n)+band(n),exp(n)-band(n),0]), mn=Math.min(...vals), mx=Math.max(...vals), pad=(mx-mn)*0.06||1, xs=sc(0,n,L,W-R), ys=sc(mn-pad,mx+pad,H-B,T);
+  let g=yAxis(ys,ticks(mn-pad,mx+pad,4),L,R,W,v=>shortNum(v,1));
+  const steps=Math.min(n,120), ks=Array.from({length:steps+1},(_,i)=>Math.round(i*n/steps));
+  g+=`<path class="bandfill" d="M${ks.map(k=>`${xs(k)},${ys(exp(k)+band(k))}`).join('L')}L${ks.slice().reverse().map(k=>`${xs(k)},${ys(exp(k)-band(k))}`).join('L')}Z"/>`;
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${ys(0)}" y2="${ys(0)}"/>`;
+  g+=`<polyline class="ln muted" style="stroke-dasharray:5 4" points="${xs(0)},${ys(exp(0))} ${xs(n)},${ys(exp(n))}"/>`;
+  g+=`<polyline class="ln zone" points="${cum.map((v,k)=>`${xs(k)},${ys(v)}`).join(' ')}"/>`;
+  [0,Math.floor(n/2),n].forEach(k=>g+=`<text x="${xs(k)}" y="${H-B+14}" text-anchor="middle">${k+off}</text>`);
+  for(let k=1;k<=n;k+=Math.max(1,Math.floor(n/40))) g+=`<rect x="${xs(k)-5}" y="${T}" width="10" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`الصفقة ${k+off} · ${hhmmss(tr[k-1].t1)}\nنتيجتها ${signed(tr[k-1].pnl,3)} (${{spike:'انفجار',stop:'وقف',time:'انتهاء المدة'}[tr[k-1].why]})\nالتراكمي ${signed(cum[k],2)} · المتوقع ${signed(exp(k),2)}`)}"/>`;
+  return svgWrap(W,H,g,'الربح التراكمي مقابل المتوقع');
+}
+function renderJournal(){
+  const live=S.mode==='live';
+  $('jDemoNote').hidden=live; $('jAdd').disabled=!live;
+  $('jEmpty').hidden=J.plans.length>0;
+  const list=$('jList'); list.querySelectorAll('[data-plan]').forEach(n=>n.remove());
+  for(const p of J.plans){
+    const v=jVerdict(p), a=p.agg, h=p.hist, st=stores.get(p.sym), o=p.state&&p.state.open;
+    let openVal='—', openSub=p.stopped?'الخطة متوقفة':'لا صفقة مفتوحة';
+    if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); openVal=signed(dirT*(st.P[st.P.length-1]-o.ep),2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
+    const sec=document.createElement('section'); sec.className='card'; sec.dataset.plan=p.id;
+    const k=[['صفقات منذ البدء',`${fmtInt(a.n)}${p.voids?` · ${p.voids} أُلغيت لفجوة`:''}`],['الربح التراكمي',signed(a.sum+(0),2)],['متوسط الصفقة: فعلي · متوقع',`${signed(a.mean,3)} · ${signed(h.mean,3)}`],['نسبة الربح: فعلي · متوقع',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(h.win,0)}`],['الصفقة الحالية',openVal,openSub]];
+    sec.innerHTML=`<div class="card-head"><h3>${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(RULES[p.rule])}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${p.cost}</h3>
+      <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · التوقع من ${fmtInt(h.n)} صفقة تاريخية</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
+      <div class="verdict" data-v="${v.cls}">${v.cls==='edge'?ICON_EDGE:ICON_OK}<div><b>${esc(v.t)}</b><p>${esc(v.b)}</p></div></div>
+      <section class="kpis">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val" style="font-size:1rem">${esc(x[1])}</span>${x[2]?`<span class="sub">${esc(x[2])}</span>`:''}</div>`).join('')}</section>
+      <div class="figure scroll" dir="ltr">${jChart(p)}</div>
+      <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الربح التراكمي الفعلي</span><span><i class="sw dash" style="border-color:var(--muted)"></i>ما توقعه التاريخ</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>نطاق ±2σ حول التوقع</span></div>`;
+    list.appendChild(sec);
+  }
+}
+function jAct(e){
+  const b=e.target.closest('[data-plan] [data-act]'); if(!b) return false; const id=b.closest('[data-plan]').dataset.plan, i=J.plans.findIndex(p=>p.id===id); if(i<0) return true; const p=J.plans[i];
+  if(b.dataset.act==='stop'){ p.stopped=true; }
+  else if(b.dataset.act==='del'){ if(!confirm('حذف هذه الخطة وكل صفقاتها؟')) return true; J.plans.splice(i,1); }
+  else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks']; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
+  jSave(); renderJournal(); return true;
+}
+
 /* ---------------- alerts ---------------- */
 const alertLog=[]; let unread=0, audio=null;
 function fireAlert(st,kind,text){
@@ -2104,7 +2340,7 @@ function beep(kind){ try{ if(!audio) audio=new (window.AudioContext||window.webk
   tones.forEach((f,i)=>{ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.16); g.gain.exponentialRampToValueAtTime(0.25,t0+i*0.16+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.16+0.15); o.connect(g).connect(audio.destination); o.start(t0+i*0.16); o.stop(t0+i*0.16+0.16); }); }catch(e){} }
 function toast(text){ const el=document.createElement('div'); el.className='toast'; el.textContent=text; $('toasts').appendChild(el); while($('toasts').children.length>3) $('toasts').firstChild.remove(); setTimeout(()=>el.remove(),6000); }
 function renderAlertLog(){ $('alertLog').innerHTML=alertLog.length?alertLog.map(a=>`<li><time>${new Date(a.t).toLocaleTimeString('en-GB',{hour12:false})} · ${esc(prettySym(a.sym))}</time><span>${esc(a.text)}</span></li>`).join(''):'<li class="muted">لا توجد تنبيهات بعد.</li>'; }
-function openDrawer(open){ $('drawer').hidden=!open; $('scrim').hidden=!open; if(open){ unread=0; $('alertBadge').hidden=true; renderAlertLog(); $('closeDrawer').focus(); } }
+function openDrawer(open){ $('drawer').hidden=!open; $('scrim').hidden=!open; if(open){ unread=0; $('alertBadge').hidden=true; renderAlertLog(); renderStorageInfo(); $('closeDrawer').focus(); } }
 
 /* ---------------- export ---------------- */
 async function saveFile(name,text){
@@ -2128,7 +2364,7 @@ function exportTicks(){
 }
 
 /* ---------------- router + events ---------------- */
-const VIEWS=['board','analysis','hunt','patterns','lab'];
+const VIEWS=['board','analysis','hunt','patterns','journal','lab'];
 function route(){
   const h=(location.hash||'').slice(1), v=VIEWS.includes(h)?h:'board';
   S.view=v; VIEWS.forEach(x=>$('view-'+x).hidden=x!==v);
@@ -2136,10 +2372,12 @@ function route(){
   if(v!=='board'){ ensureDepth(S.symbol); dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.hunt=true; }
   else { S.symbols.forEach(markScan); dirty.sort=true; dirty.tape=true; lastStrip=0; }
   if(v==='patterns') renderPatterns();
+  if(v==='journal'){ stepJournal(); renderJournal(); }
   schedule();
 }
 window.addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
+  if(jAct(e)) return;
   const row=e.target.closest('#boardBody tr[data-sym], #tape li[data-sym], #cmpTable tr[data-sym]'); if(row){ setSymbol(row.dataset.sym); location.hash='#analysis'; return; }
   const th=e.target.closest('#boardTable th[data-sort]'); if(th){ const k=th.dataset.sort; S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:k==='name'||k==='last'?1:-1}; save(); updateHeaders(); dirty.sort=true; schedule(); return; }
   const kc=e.target.closest('#kindChips button'); if(kc){ S.kind=kc.dataset.k; save(); updateChips(); applyFilters(); return; }
@@ -2156,15 +2394,19 @@ $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); })
 $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
+$('jAdd').addEventListener('click',addPlan);
+$('jRule').addEventListener('change',e=>{ $('jWaitWrap').hidden=e.target.value!=='wait'; });
+$('jWaitWrap').hidden=true;
 ['huntDir','huntCost'].forEach(id=>$(id).addEventListener('change',()=>{ dirty.hunt=true; schedule(); }));
 $('huntK').addEventListener('change',()=>{ dirty.hunt=true; schedule(); });
-$('depth').addEventListener('change',e=>{ S.depth=+e.target.value; save(); ensureDepth(S.symbol); });
+$('depth').addEventListener('change',async e=>{ S.depth=+e.target.value; save(); renderStorageInfo(); for(const sym of [S.symbol].concat(S.symbols.filter(x=>x!==S.symbol))) await ensureDepth(sym); });
 const reanalyzeAll=()=>{ S.symbols.forEach(s=>requestAnalysis(s,s===S.symbol)); };
 $('horizon').addEventListener('change',e=>{ S.H=+e.target.value; save(); reanalyzeAll(); });
 $('sens').addEventListener('change',e=>{ S.sens=+e.target.value; save(); reanalyzeAll(); });
 $('retry').addEventListener('click',()=>{ setLoading('جارٍ الاتصال…'); connect(); });
 $('wsGo').addEventListener('click',()=>{ S.customUrl=$('wsUrl').value.trim(); save(); openDrawer(false); connect(); });
 $('openDrawer').addEventListener('click',()=>openDrawer(true));
+$('storeClear').addEventListener('click',async()=>{ if(!confirm('مسح كل التكات المحفوظة على هذا الجهاز؟ يبقى ما في الذاكرة الآن حتى تغلق الصفحة.')) return; const ok=await DB.clear(); stores.forEach(st=>{ st.dbB=[]; st.savedUpTo=st.T.length?st.T[st.T.length-1]:0; st.fromDisk=0; }); toast(ok?'تم مسح التاريخ المحفوظ':'تعذّر الوصول إلى التخزين المحلي'); renderStorageInfo(); });
 $('closeDrawer').addEventListener('click',()=>openDrawer(false));
 $('scrim').addEventListener('click',()=>openDrawer(false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('drawer').hidden) openDrawer(false); });
@@ -2195,7 +2437,9 @@ restore();
 $('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('wsUrl').value=S.customUrl||'';
 $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $('costIn').value=String(S.cost);
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
-$('huntK').value=String(kNow());
+$('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
+jLoad();
+if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

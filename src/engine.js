@@ -403,7 +403,7 @@ function analyze(P,T,o){
   try{ hunt=huntGrid(P,ev,endOf,s,meanInt); }catch(e){}
   try{ event=eventStudy(d,sp,ev,endOf,D.mu,D.sig,n); }catch(e){}
   try{ seq=seqTests(P,T,sp,ev,endOf,intervals,absSizes,meanInt,n,o.dec); seq.hazard={ratio:hz.ratio,z:hz.z,p:pNorm2(hz.z)}; if(test) seq.model={auc:test.auc,z:test.aucZ,p:pNorm2(test.aucZ)}; if(event) seq.pre={maxZ:Math.max(event.maxZ,event.maxV),p:event.p}; }catch(e){}
-  const span=T[n-1]-T[0], tickRate=span>0?(n-1)/span:1;
+  let span=0, steps=0; for(let i=1;i<n;i++){ const dt=T[i]-T[i-1]; if(dt>0 && dt<=120){ span+=dt; steps++; } } const tickRate=span>0?steps/span:1;
   const hours=Array.from({length:24},(_,h)=>({h,ticks:0,spikes:0}));
   for(let i=0;i<n;i++){ if(sp[i]) continue; hours[new Date(T[i]*1000).getUTCHours()].ticks++; }
   ev.forEach(e=>hours[new Date(T[e]*1000).getUTCHours()].spikes++);

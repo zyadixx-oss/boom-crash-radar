@@ -9,6 +9,7 @@
       <a href="#analysis" data-view="analysis">التحليل</a>
       <a href="#hunt" data-view="hunt">مخطط الصيد</a>
       <a href="#patterns" data-view="patterns">صائد الأنماط</a>
+      <a href="#journal" data-view="journal">السجل الورقي</a>
       <a href="#lab" data-view="lab">المختبر</a>
     </nav>
     <div class="top-actions">
@@ -85,8 +86,8 @@
   <section class="view" id="view-analysis" hidden>
     <div class="controls">
       <div class="ctl"><label for="symSel">المؤشر</label><select id="symSel"></select></div>
-      <div class="ctl"><label for="depth">عمق التاريخ</label>
-        <select id="depth"><option value="20000">20,000 تك (≈ 5.5 ساعة)</option><option value="50000">50,000 تك (≈ 14 ساعة)</option><option value="100000">100,000 تك (≈ 28 ساعة)</option><option value="200000">200,000 تك (≈ 2.3 يوم)</option></select></div>
+      <div class="ctl"><label for="depth">عمق التاريخ (لكل المؤشرات)</label>
+        <select id="depth"><option value="30000">30,000 تك (≈ 8 ساعات)</option><option value="86400">86,400 تك (24 ساعة: أقصى ما يعطيه Deriv)</option><option value="200000">200,000 تك (≈ 2.3 يوم، يتجمع محلياً)</option><option value="400000">400,000 تك (≈ 4.6 يوم، يتجمع محلياً)</option></select></div>
       <div class="ctl"><label for="horizon">نافذة ما قبل الانفجار</label>
         <select id="horizon"><option value="10">10 تكات</option><option value="20">20 تك</option><option value="50">50 تك</option><option value="100">100 تك</option></select></div>
       <div class="ctl"><label for="sens">حدّ كشف الانفجار</label>
@@ -247,6 +248,25 @@
     </section>
   </section>
 
+  <!-- ===================== JOURNAL ===================== -->
+  <section class="view" id="view-journal" hidden>
+    <div class="section-title"><h2>السجل الورقي</h2><p>كل ما في الأقسام الأخرى محسوب على الماضي. هنا تختبر خطة على المستقبل: تحدد الخطة الآن، فيسجّل الموقع كل صفقة افتراضية على التكات التي تأتي بعدها، دون مال، ويقارن النتيجة بما توقعه التاريخ للخطة نفسها. إذا أغلقت الصفحة يُستكمل التسجيل عند عودتك من التاريخ المحفوظ، ما دامت الغيبة أقل من 24 ساعة.</p></div>
+    <p class="banner" id="jDemoNote" hidden>السجل الورقي يعمل على بيانات Deriv الحية فقط. افتح الموقع من GitHub Pages أو من ملف index.html على جهازك.</p>
+    <section class="card">
+      <div class="lab-form">
+        <div class="ctl"><label for="jSym">المؤشر</label><select id="jSym"></select></div>
+        <div class="ctl"><label for="jDir">اتجاه الصفقة</label><select id="jDir"><option value="spike">مع الانفجار (صيد)</option><option value="drift">ضد الانفجار</option></select></div>
+        <div class="ctl"><label for="jRule">متى تدخل</label><select id="jRule"><option value="always">باستمرار: صفقة تلو الأخرى</option><option value="after">بعد كل انفجار مباشرة</option><option value="wait">بعد انتظار طويل</option></select></div>
+        <div class="ctl" id="jWaitWrap"><label for="jWait">انتظار أطول من (% من الفواصل)</label><input id="jWait" type="number" min="50" max="99" step="5" value="80"></div>
+        <div class="ctl"><label for="jK">أقصى انتظار K</label><select id="jK"></select></div>
+        <div class="ctl"><label for="jStop">وقف الخسارة (نقاط، 0 = بدون)</label><input id="jStop" type="number" min="0" step="0.5" value="0"></div>
+        <div class="ctl"><label for="jCost">تكلفة كل صفقة (نقاط)</label><input id="jCost" type="number" min="0" step="0.05" value="0"></div>
+        <button type="button" class="btn primary" id="jAdd">ابدأ التسجيل</button>
+      </div>
+    </section>
+    <div id="jList" class="view"><p class="empty" id="jEmpty">لا توجد خطط بعد. ابدأ بخطة أو اثنتين، مثلاً نفس المؤشر مع «باستمرار» و«بعد انتظار طويل»، لترى بنفسك هل يغيّر الانتظار شيئاً.</p></div>
+  </section>
+
   <!-- ===================== LAB ===================== -->
   <section class="view" id="view-lab" hidden>
     <div class="section-title"><h2>مختبر الاستراتيجيات</h2><p>جرّب قاعدة دخول على تاريخ المؤشر، ثم قارن نتيجتها بـ 200 محاولة دخول عشوائية بنفس عدد الصفقات ونفس قواعد الخروج. إذا لم تتفوق القاعدة على معظم المحاولات العشوائية، فنتيجتها حظ وليست ميزة.</p></div>
@@ -297,6 +317,12 @@
     <label class="check"><input type="checkbox" id="alNotif"> إشعار المتصفح</label>
     <p class="muted small" id="notifNote"></p>
     <button type="button" class="btn" id="alTest">تجربة التنبيه</button>
+  </fieldset>
+  <fieldset>
+    <legend>التاريخ المحفوظ على جهازك</legend>
+    <p class="small" id="storeInfo">—</p>
+    <p class="muted small">Deriv لا يعطي أكثر من آخر 24 ساعة. الموقع يحفظ كل تك يصله في متصفحك، فيكبر التاريخ مع كل زيارة حتى العمق الذي تختاره في «التحليل». الفجوات حتى 24 ساعة تُملأ من Deriv تلقائياً، والأطول تُوصل دون أن تُحسب انفجاراً.</p>
+    <button type="button" class="btn" id="storeClear">مسح التاريخ المحفوظ</button>
   </fieldset>
   <fieldset>
     <legend>الاتصال</legend>
