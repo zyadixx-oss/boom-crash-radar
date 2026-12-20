@@ -3,7 +3,8 @@
 const E = BCEngine();
 const APP_ID = 1089;
 const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','BOOM200','BOOM150N','BOOM100','BOOM99','BOOM50','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N','CRASH200','CRASH150N','CRASH100','CRASH99','CRASH50'];
-const SCAN_DEPTH = 10000;
+const SCAN_DEPTH = 10000, BOARD_DEPTH = 30000;
+const HUNT_KS = E.HUNT_KS;
 const SANDBOXED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 const $ = id => document.getElementById(id);
 
@@ -35,23 +36,25 @@ const FEAT_META = {
 const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI','الابتعاد عن EMA50','الزخم','طول السلسلة','التذبذب'];
 
 /* ---------------- state ---------------- */
-const S = { symbol:'BOOM1000', depth:50000, H:20, sens:8, view:'scanner', chartMode:'tick', range:900, scanSort:'prob', customUrl:'', theme:'',
+const S = { symbol:'BOOM1000', depth:50000, H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
+  kIdx:HUNT_KS.indexOf(100), cost:0, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
-  alerts:{hot:true,spike:true,tss:false,tssPct:90,onlyCur:false,sound:false,notif:false} };
+  alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
 function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,version:0,analyzing:false,pendingAnalyze:false,since:0,live:null,loaded:false,buffer:null,prevState:'none',tssAlerted:false,targetDepth:SCAN_DEPTH,extending:false}; }
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-function save(){ try{ localStorage.setItem('bc-radar-v2',JSON.stringify({symbol:S.symbol,depth:S.depth,H:S.H,sens:S.sens,chartMode:S.chartMode,scanSort:S.scanSort,customUrl:S.customUrl,theme:S.theme,alerts:S.alerts})); }catch(e){} }
-function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v2')||'null'); if(o){ ['symbol','depth','H','sens','chartMode','scanSort','customUrl','theme'].forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; } }catch(e){} }
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','kind','flags','sort'];
+function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
+function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); } }catch(e){} }
 
 /* ---------------- analysis runner (worker with main-thread fallback) ---------------- */
 const Runner = (()=>{
   let worker=null, seq=0; const cbs=new Map(), localCache={};
   function local(type,payload){
     if(type==='analyze'){ const r=E.analyze(payload.P,payload.T,payload.opts); if(r._cache){ localCache[payload.key]=r._cache; delete r._cache; } return r; }
-    const C=localCache[payload.key]; if(!C) throw new Error('no-cache'); return E.backtest(C,payload.opts);
+    const C=localCache[payload.key]; if(!C) throw new Error('no-cache'); return type==='hunt'?E.huntDetail(C,payload.opts):E.backtest(C,payload.opts);
   }
   try{
     const src=BCEngine.toString()+'\n('+BCWorkerMain.toString()+')();';
@@ -78,7 +81,7 @@ function requestAnalysis(sym,priority){
 async function pump(){
   if(busy||!queue.length) return; busy=true;
   const sym=queue.shift(), st=stores.get(sym); st.analyzing=true; st.since=0;
-  const ver=st.version, n0=st.P.length, opts={s:dirOf(sym),N:nominal(sym),H:S.H,sens:S.sens,split:.7};
+  const ver=st.version, n0=st.P.length, opts={s:dirOf(sym),N:nominal(sym),H:S.H,sens:S.sens,split:.7,dec:st.dec};
   try{ const r=await Runner.run('analyze',{key:sym,P:Float64Array.from(st.P),T:Float64Array.from(st.T),opts}); applyAnalysis(st,r,ver,n0); }
   catch(e){ console.warn('analysis failed',e); }
   st.analyzing=false; busy=false;
@@ -92,8 +95,10 @@ function applyAnalysis(st,r,ver,n0){
   st.hot=(r.hot?Array.from(r.hot):new Array(n0).fill(0)).concat(st.hot.slice(n0));
   computeLive(st);
   st.prevState=st.live?st.live.state:'none';
-  markScan(st.sym);
-  if(st.sym===S.symbol){ dirty.heavy=true; dirty.chart=true; dirty.kpi=true; }
+  st.aId=(st.aId||0)+1;
+  if(r.logs) r.logs.forEach(l=>addTape({sym:st.sym,t:l.t,size:l.size,gap:l.gap},false));
+  markScan(st.sym); dirty.pat=true; dirty.cmp=true;
+  if(st.sym===S.symbol){ dirty.heavy=true; dirty.chart=true; dirty.kpi=true; dirty.hunt=true; }
   schedule();
 }
 
@@ -129,13 +134,15 @@ function onTick(st,epoch,quote){
   const A=st.A, m=st.P.length; let spike=0, start=false;
   if(A && A.thr && m>1){ spike = dirOf(st.sym)*(quote-st.P[m-2])>A.thr ? 1:0; start = spike && !st.sp[m-2]; }
   st.sp.push(spike); st.hot.push(0);
-  if(start) st.ev.push(m-1);
+  if(start){ st.ev.push(m-1); if(st.A) { addTape({sym:st.sym,t:epoch,size:quote-st.P[m-2],gap:prevGap(st)},true); st.flash=true; } }
+  tickCount++;
   computeLive(st);
   if(st.live && st.live.state==='hot') st.hot[m-1]=1;
   // trim
   const cap=Math.max(st.targetDepth,SCAN_DEPTH)+5000;
   if(st.P.length>cap+2000){ const k=st.P.length-cap; st.P.splice(0,k); st.T.splice(0,k); st.sp.splice(0,k); st.hot.splice(0,k); st.ev=st.ev.map(i=>i-k).filter(i=>i>=0); st.version++; }
   // alerts
+  if(st.flash){ st.flash=false; const R=rowEls(st.sym); if(R && S.view==='board'){ R.tr.classList.remove('flash'); void R.tr.offsetWidth; R.tr.classList.add('flash'); } }
   if(st.live && Date.now()>S.armedAt && st.A){
     if(start) fireAlert(st,'spike',`انفجار ${signed(st.live.lastSpike?st.live.lastSpike.size:NaN,2)} بعد ${fmtInt(prevGap(st))} تك`);
     const s=st.live.state;
@@ -146,7 +153,7 @@ function onTick(st,epoch,quote){
   if(st.live) st.prevState=st.live.state;
   // analysis cadence
   st.since++;
-  if(start || st.since>=(st.sym===S.symbol?30:120)) requestAnalysis(st.sym, st.sym===S.symbol);
+  if(start || st.since>=(st.sym===S.symbol?60:300)) requestAnalysis(st.sym, st.sym===S.symbol);
   markScan(st.sym);
   if(st.sym===S.symbol){ chartTick(st,start); dirty.kpi=true; }
   schedule();
@@ -154,15 +161,19 @@ function onTick(st,epoch,quote){
 function prevGap(st){ const e=st.ev; return e.length>1?e[e.length-1]-e[e.length-2]:NaN; }
 
 /* ---------------- render scheduling ---------------- */
-const dirty={scan:new Set(),kpi:false,heavy:false,chart:false,sort:true};
-let rafPending=false, lastSort=0;
+const dirty={scan:new Set(),kpi:false,heavy:false,chart:false,sort:true,tape:false,pat:false,cmp:false,hunt:false};
+let rafPending=false, lastSort=0, lastStrip=0, lastPat=0, tickCount=0;
 function markScan(sym){ dirty.scan.add(sym); }
 function schedule(){ if(rafPending) return; rafPending=true; (document.hidden?setTimeout:requestAnimationFrame)(flush,document.hidden?500:undefined); }
 function flush(){
-  rafPending=false;
-  if(S.view==='scanner'){ dirty.scan.forEach(renderScanCard); dirty.scan.clear(); if(dirty.sort || Date.now()-lastSort>6000){ sortScanner(); dirty.sort=false; lastSort=Date.now(); } }
+  rafPending=false; const now=Date.now();
+  if(dirty.pat && now-lastPat>1500){ computePatterns(); dirty.pat=false; lastPat=now; S.symbols.forEach(markScan); if(S.view==='patterns') renderPatterns(); }
+  else if(dirty.pat) setTimeout(schedule,1600);
+  if(S.view==='board'){ dirty.scan.forEach(renderRow); dirty.scan.clear(); if(dirty.sort || now-lastSort>5000){ sortBoard(); dirty.sort=false; lastSort=now; }
+    if(dirty.tape){ renderTape(); dirty.tape=false; } if(now-lastStrip>1000){ renderStrip(); lastStrip=now; } }
   else dirty.scan.clear();
   if(S.view==='analysis'){ if(dirty.chart){ renderChart(true); dirty.chart=false; } if(dirty.kpi){ renderKpis(); dirty.kpi=false; } if(dirty.heavy){ renderHeavy(); dirty.heavy=false; } }
+  if(S.view==='hunt' && (dirty.hunt||dirty.cmp)){ renderHuntGrid(); dirty.hunt=false; dirty.cmp=false; renderHuntStatus(); }
   if(S.view==='lab' && dirty.heavy){ renderLabStatus(); dirty.heavy=false; }
 }
 
@@ -239,7 +250,7 @@ function inferDec(P,pip){ if(pip!=null && fin(+pip)) return Math.max(0,Math.min(
 async function liveBoot(list){
   setConn('connecting','جارٍ تحميل التكات…');
   if(list){ S.symbols=list; if(!S.symbols.includes(S.symbol)) S.symbol=S.symbols[0]; }
-  ensureStores(); buildScanner(); buildSelects();
+  ensureStores(); buildBoard(); buildSelects();
   const order=[S.symbol].concat(S.symbols.filter(s=>s!==S.symbol));
   let ok=0;
   for(const sym of order){
@@ -248,12 +259,14 @@ async function liveBoot(list){
     if(ok===1){ setConn('live',`مباشر من Deriv`); S.armedAt=Date.now()+10000; }
   }
   if(!ok){ Live.diag.push(`${Live.endpoint}: ticks_history فشل لكل المؤشرات`); Demo.start('اتصلت الصفحة بـ Deriv لكن تعذّر تحميل تاريخ المؤشرات. تُعرض بيانات محاكاة.'); return; }
-  if(S.view!=='scanner') ensureDepth(S.symbol);
+  if(S.view!=='board') await ensureDepth(S.symbol);
+  // second pass: deepen every index so the board statistics rest on more spikes
+  for(const sym of order){ if(!Live.ws||Live.closing||S.mode!=='live') return; await ensureDepth(sym,BOARD_DEPTH); }
 }
 async function liveLoad(sym){
   const st=stores.get(sym); st.buffer=[]; st.loaded=false;
   Live.ws.send(JSON.stringify({ticks:sym,subscribe:1}));
-  const depth=Math.max(SCAN_DEPTH, sym===S.symbol&&S.view!=='scanner'?S.depth:0);
+  const depth=Math.max(SCAN_DEPTH, sym===S.symbol&&S.view!=='board'?S.depth:0);
   if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}…`);
   const h=await fetchHistory(sym,depth,'latest',k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل ${prettySym(sym)}… ${fmtInt(k)} / ${fmtInt(depth)}`); });
   if(!h.P.length) throw new Error('لا توجد تكات');
@@ -285,15 +298,16 @@ async function reconnect(){
   };
   attempt();
 }
-async function ensureDepth(sym){
+async function ensureDepth(sym,want){
   const st=stores.get(sym); if(!st||!st.loaded||st.extending) return;
-  st.targetDepth=Math.max(st.targetDepth,S.depth);
-  const need=S.depth-st.P.length; if(need<=Math.max(200,S.depth*0.02)) return;
+  want=Math.max(want||0,S.depth*(sym===S.symbol&&S.view!=='board'?1:0),0); if(!want) return;
+  st.targetDepth=Math.max(st.targetDepth,want);
+  const need=want-st.P.length; if(need<=Math.max(200,want*0.02)) return;
   st.extending=true; if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق لـ ${prettySym(sym)}…`);
   try{
     let P,T;
     if(S.mode==='demo'){ ({P,T}=Demo.history(sym,need,st.T[0]-1,st.P[0])); }
-    else { const h=await fetchHistory(sym,need,st.T[0]-1,k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق… ${fmtInt(st.P.length+k)} / ${fmtInt(S.depth)}`); }); P=h.P; T=h.T; }
+    else { const h=await fetchHistory(sym,need,st.T[0]-1,k=>{ if(sym===S.symbol) setLoading(`جارٍ تحميل تاريخ أعمق… ${fmtInt(st.P.length+k)} / ${fmtInt(want)}`); }); P=h.P; T=h.T; }
     const k=P.length; if(k){ st.P=P.concat(st.P); st.T=T.concat(st.T); st.sp=new Array(k).fill(0).concat(st.sp); st.hot=new Array(k).fill(0).concat(st.hot); st.ev=st.ev.map(i=>i+k); st.version++; }
   }catch(e){ console.warn('extend',e); }
   st.extending=false; if(sym===S.symbol){ dirty.chart=true; schedule(); }
@@ -311,10 +325,10 @@ const Demo = {
     setConn('demo','بيانات محاكاة');
     if(msg!=='keep') showBanner(msg||failMessage());
     S.symbols=FALLBACK.slice(); if(!S.symbols.includes(S.symbol)) S.symbol=S.symbols[0];
-    stores.clear(); chartSym=null; ensureStores(); buildScanner(); buildSelects();
+    stores.clear(); chartSym=null; tape.length=0; tapeKeys.clear(); ensureStores(); buildBoard(); buildSelects();
     const now=Math.floor(Date.now()/1000);
     for(const sym of S.symbols){
-      const st=stores.get(sym), depth=sym===S.symbol&&S.view!=='scanner'?Math.max(S.depth,SCAN_DEPTH):SCAN_DEPTH;
+      const st=stores.get(sym), depth=Math.max(BOARD_DEPTH, sym===S.symbol&&S.view!=='board'?S.depth:0);
       const g=this.gen(sym,depth,now,isBoom(sym)?8000+Math.random()*4000:5000+Math.random()*4000);
       Object.assign(st,{P:g.P,T:g.T,sp:new Array(depth).fill(0),hot:new Array(depth).fill(0),ev:[],dec:4,loaded:true,targetDepth:depth}); st.version++;
       computeLive(st); markScan(sym); requestAnalysis(sym,sym===S.symbol);
@@ -327,76 +341,164 @@ const Demo = {
 };
 function showBanner(t){ $('bannerText').textContent=t; $('diagList').innerHTML=(Live.diag||[]).map(x=>`<li class="num">${esc(x)}</li>`).join(''); $('diag').hidden=!(Live.diag&&Live.diag.length); $('banner').hidden=false; }
 
-/* ---------------- scanner ---------------- */
-function buildScanner(){
-  $('scanGrid').innerHTML=S.symbols.map(sym=>`<a class="scard" href="#analysis" data-sym="${esc(sym)}">
-    <div class="scard-h"><span><i class="kind" style="background:var(${isBoom(sym)?'--up':'--down'})"></i><b>${esc(prettySym(sym))}</b></span><span class="state" data-s="none" data-f="state">جارٍ التحميل</span></div>
-    <div class="price" data-f="price">—</div>
-    <canvas data-f="spark" aria-hidden="true"></canvas>
-    <div class="meter" title="مدة الانتظار نسبة إلى الفواصل السابقة"><i data-f="bar"></i></div>
-    <div class="srow"><span>منذ آخر انفجار</span><span class="num" data-f="tss">—</span></div>
-    <div class="srow"><span>أطول من الفواصل السابقة</span><span class="num" data-f="tssPct">—</span></div>
-    <div class="srow"><span data-f="probLab">احتمال خلال ${S.H} تك (نموذج · نظري)</span><span class="num" data-f="prob">—</span></div>
-    <div class="srow"><span>آخر انفجار</span><span class="num" data-f="last">—</span></div>
-    <div class="srow"><span>متوسط الفاصل · المعلن</span><span class="num" data-f="avg">—</span></div>
-  </a>`).join('');
-  S.symbols.forEach(markScan); dirty.sort=true; schedule();
+/* ---------------- board (dense screener of every index) ---------------- */
+const rowCache=new Map();
+function rowEls(sym){
+  let R=rowCache.get(sym); if(R && R.tr.isConnected) return R;
+  const tr=document.querySelector(`#boardBody tr[data-sym="${CSS.escape(sym)}"]`); if(!tr) return null;
+  const f={}; tr.querySelectorAll('[data-f]').forEach(n=>f[n.dataset.f]=n); R={tr,f,statsKey:''}; rowCache.set(sym,R); return R;
 }
-function renderScanCard(sym){
-  const st=stores.get(sym), card=document.querySelector(`.scard[data-sym="${CSS.escape(sym)}"]`); if(!st||!card) return;
-  const f=k=>card.querySelector(`[data-f="${k}"]`), L=st.live, A=st.A, n=st.P.length;
-  if(st.error && !st.loaded){ f('state').textContent='تعذّر التحميل'; return; }
+function buildBoard(){
+  $('boardBody').innerHTML=S.symbols.map(sym=>`<tr data-sym="${esc(sym)}" tabindex="0">
+    <td><div class="symc"><i class="kind" style="background:var(${isBoom(sym)?'--up':'--down'})"></i><div>${esc(prettySym(sym))}<small>${isBoom(sym)?'انفجار صاعد':'انهيار هابط'} · كل ${fmtInt(nominal(sym))} تك</small></div></div></td>
+    <td class="n" data-f="price">—</td><td><canvas data-f="spark" aria-hidden="true"></canvas></td>
+    <td class="n" data-f="tss">—</td><td class="n" data-f="pk">—</td><td class="n" data-f="rate">—</td><td class="n" data-f="avg">—</td>
+    <td class="n" data-f="size">—</td><td class="n" data-f="bleed">—</td><td class="n" data-f="bal">—</td><td class="n" data-f="ev">—</td>
+    <td data-f="mem"><span class="tagp">جارٍ التحميل</span></td><td data-f="zone">—</td><td class="n" data-f="n">—</td><td class="n" data-f="last">—</td></tr>`).join('');
+  rowCache.clear(); S.symbols.forEach(markScan); dirty.sort=true; updateHeaders(); updateChips(); applyFilters(); schedule();
+}
+const kNow=()=>HUNT_KS[S.kIdx];
+function huntAt(A,K,cost,dir){
+  const h=A&&A.hunt; if(!h) return null; const k=h.Ks.indexOf(K); if(k<0) return null; cost=cost||0;
+  const o = dir==='drift' ? {ev:-h.ev[k]-cost,lo:-h.hi[k]-cost,hi:-h.lo[k]-cost,pc:h.pCatch[k],pt:h.pTheo[k],win:-h.lossAvg[k],loss:-h.winAvg[k]}
+    : {ev:h.ev[k]-cost,lo:h.lo[k]-cost,hi:h.hi[k]-cost,pc:h.pCatch[k],pt:h.pTheo[k],win:h.winAvg[k],loss:h.lossAvg[k]};
+  o.z=o.ev/h.se[k]; o.conf=fin(o.z)&&Math.abs(o.z)>=Z_CONF; return o;
+}
+// "confirmed" must survive picking the best of ~20 indices: two-sided Bonferroni at 5% / 20 -> |z| >= 3.02
+const Z_CONF=3.02;
+const edgeCls=x=>!x||!x.conf?'':x.z>0?'pos':'neg';
+const edgeTag=x=>!x?'':x.conf&&x.z>0?'<span class="tagp pos">رابحة مؤكدة</span>':x.conf?'<span class="tagp neg">خاسرة مؤكدة</span>':x.lo>0||x.hi<0?'<span class="tagp watch">لا تصمد مع 20 مؤشراً</span>':'<span class="tagp">لا تختلف عن الصفر</span>';
+function memState(sym){
+  const t=PAT.map.get('hazard|'+sym); if(!t) return null;
+  return {q:t.q,p:t.p,ratio:t.s.ratio,z:t.s.z,cls:t.q<0.05?'hot':t.p<0.05?'watch':'',txt:t.q<0.05?`ذاكرة ×${fmt(t.s.ratio,2)}`:t.p<0.05?'ضعيفة، لا تصمد':'بلا ذاكرة'};
+}
+function renderRow(sym){
+  const st=stores.get(sym), R=rowEls(sym); if(!st||!R) return; const f=R.f, L=st.live, A=st.A, n=st.P.length;
+  if(st.error && !st.loaded){ f.price.textContent='تعذّر التحميل'; return; }
   if(!n) return;
-  f('price').textContent=st.P[n-1].toFixed(st.dec);
-  const stEl=f('state'), s=L?L.state:'none';
-  stEl.dataset.s=A?(A.insufficient?'none':s):'none';
-  stEl.textContent=!A?'جارٍ التحليل':A.insufficient?'بيانات قليلة':s==='hot'?'منطقة ساخنة':s==='watch'?'مراقبة':'عادية';
-  if(card.dataset.s!==s && s==='hot'){ card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
-  card.dataset.s=s;
+  const p=st.P[n-1], prev=n>1?st.P[n-2]:p;
+  f.price.textContent=p.toFixed(st.dec); f.price.className='n '+(p>prev?'tick-up':p<prev?'tick-dn':'');
   if(L){
-    f('tss').textContent=fin(L.tss)?fmtInt(L.tss)+' تك':'—';
-    f('tssPct').textContent=pct(L.tssPct,0);
-    f('bar').style.width=(fin(L.tssPct)?L.tssPct*100:0)+'%';
-    f('bar').style.background=fin(L.tssPct)&&L.tssPct>=0.9?'var(--zone)':'var(--ink-2)';
-    f('prob').textContent=`${pct(L.prob)} · ${pct(L.theoH)}`;
-    f('last').textContent=L.lastSpike?`${signed(L.lastSpike.size,2)} · ${ago(L.lastSpike.t)}`:'—';
+    const v=L.tssPct;
+    f.tss.innerHTML=`<div class="cell2"><span>${fmtInt(L.tss)} <span class="muted">· ${pct(v,0)}</span></span><span class="mbar"><i class="${v>=0.9?'z':''}" style="width:${fin(v)?v*100:0}%"></i></span></div>`;
+    f.last.innerHTML=L.lastSpike?`<span class="${isBoom(sym)?'pos':'neg'}">${signed(L.lastSpike.size,2)}</span> <span class="muted">${ago(L.lastSpike.t)}</span>`:'—';
+    const s=A&&!A.insufficient?L.state:'none';
+    f.zone.innerHTML=s==='hot'?`<span class="tagp hot" title="أعلى 10% من احتمال النموذج">ساخنة ${pct(L.probPct,0)}</span>`:s==='watch'?`<span class="tagp watch">مراقبة ${pct(L.probPct,0)}</span>`:s==='normal'?`<span class="tagp">عادية ${pct(L.probPct,0)}</span>`:'—';
   }
-  if(A && !A.insufficient) f('avg').textContent=`${fmtInt(A.interval.mean)} · ${fmtInt(nominal(sym))}`;
-  drawSpark(f('spark'),st);
+  const key=`${st.aId||0}|${S.kIdx}|${S.cost}|${patVer}`;
+  if(R.statsKey!==key){ R.statsKey=key; renderRowStats(st,R); }
+  drawSpark(f.spark,st);
 }
+function renderRowStats(st,R){
+  const f=R.f, A=st.A, sym=st.sym;
+  if(!A){ f.mem.innerHTML='<span class="tagp">جارٍ التحليل</span>'; return; }
+  if(A.insufficient){ f.mem.innerHTML='<span class="tagp">انفجارات قليلة</span>'; f.n.textContent=`${A.ev?A.ev.length:0} · ${shortNum(A.n,0)}`; return; }
+  const K=kNow(), mean=A.interval.mean, q=1/mean, pk=1-Math.pow(1-q,K);
+  f.pk.innerHTML=`<div class="cell2"><span>${pct(pk,pk<0.1?1:0)}</span><span class="mbar"><i style="width:${pk*100}%"></i></span></div>`;
+  f.pk.title=`نسبة الانفجار لكل تك ${pct(q,2)} (مقاسة من ${A.ev.length} انفجار). لا تتغير مع طول الانتظار في مؤشر بلا ذاكرة.`;
+  f.rate.textContent=fmt(A.spikesPerHour,1);
+  f.avg.innerHTML=`${fmtInt(mean)} <span class="muted">· ${fmtInt(nominal(sym))}</span>`;
+  f.size.textContent=fmt(A.econ.spikeMed,2);
+  f.bleed.textContent=fmt(Math.abs(A.mu)*100,2);
+  const h=A.hunt;
+  if(h){ const b=h.bal, cls=b.ci[0]>1?'pos':b.ci[1]<1?'neg':'';
+    f.bal.innerHTML=`<span class="${cls}">×${fmt(b.v,2)}</span><span class="ci">${fmt(b.ci[0],2)}–${fmt(b.ci[1],2)}</span>`;
+    f.bal.title='مجموع الانفجارات ÷ مجموع النزف بين الانفجارات. ×1 = متعادل على المدى الطويل.';
+  } else f.bal.textContent='—';
+  const x=huntAt(A,K,S.cost);
+  if(x){ f.ev.innerHTML=`<span class="${edgeCls(x)}">${signed(x.ev,2)}</span><span class="ci">${signed(x.lo,2)} … ${signed(x.hi,2)}</span>`;
+    f.ev.title=`احتمال اصطياد الانفجار خلال ${fmtInt(K)} تك: ${pct(x.pc,1)} (النظري ${pct(x.pt,1)}). ربح الاصطياد ${signed(x.win,2)} · خسارة الانتظار دونه ${signed(x.loss,2)}.`; }
+  else { f.ev.innerHTML='<span class="muted">—</span>'; f.ev.title='الأفق أطول من 3 أضعاف متوسط الفاصل لهذا المؤشر'; }
+  const m=memState(sym);
+  f.mem.innerHTML=m?`<span class="tagp ${m.cls}" title="خطر الانتظار الطويل ÷ القصير ×${fmt(m.ratio,2)} · p=${fmtP(m.p)} · بعد التصحيح q=${fmtP(m.q)}">${m.txt}</span>`:'<span class="tagp">—</span>';
+  f.n.innerHTML=`${fmtInt(A.ev.length)} <span class="muted">· ${shortNum(A.n,0)}</span>`;
+}
+function fmtP(p){ return !fin(p)?'—':p<0.001?'<0.001':p.toFixed(3); }
 function drawSpark(cv,st){
-  const dpr=window.devicePixelRatio||1, w=cv.clientWidth||260, h=cv.clientHeight||56;
+  const dpr=window.devicePixelRatio||1, w=cv.clientWidth||110, h=cv.clientHeight||26;
   if(cv.width!==Math.round(w*dpr)){ cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); }
   const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-  const n=st.P.length, K=Math.min(n,400), a=n-K; if(K<2) return;
+  const n=st.P.length, K=Math.min(n,300), a=n-K; if(K<2) return;
   let mn=Infinity,mx=-Infinity; for(let i=a;i<n;i++){ mn=Math.min(mn,st.P[i]); mx=Math.max(mx,st.P[i]); }
-  const pad=4, sx=i=>(i-a)/(K-1)*(w-2), sy=v=>h-pad-(v-mn)/((mx-mn)||1)*(h-2*pad);
-  ctx.fillStyle=rgba(css('--zone'),.22);
+  const pad=3, sx=i=>(i-a)/(K-1)*(w-2), sy=v=>h-pad-(v-mn)/((mx-mn)||1)*(h-2*pad);
+  ctx.fillStyle=rgba(css('--zone'),.1);
   for(let i=a;i<n;i++) if(st.hot[i]) ctx.fillRect(sx(i),0,Math.max(1,(w-2)/K),h);
-  ctx.strokeStyle=css('--ink-2'); ctx.lineWidth=1.5; ctx.beginPath();
+  ctx.strokeStyle=css('--ink-2'); ctx.lineWidth=1.3; ctx.beginPath();
   for(let i=a;i<n;i++){ const x=sx(i)+1,y=sy(st.P[i]); i===a?ctx.moveTo(x,y):ctx.lineTo(x,y); } ctx.stroke();
   ctx.fillStyle=css(isBoom(st.sym)?'--up':'--down');
-  for(const e of st.ev) if(e>=a){ ctx.beginPath(); ctx.arc(sx(e)+1,sy(st.P[e]),3,0,7); ctx.fill(); }
+  for(const e of st.ev) if(e>=a){ ctx.beginPath(); ctx.arc(sx(e)+1,sy(st.P[e]),2.5,0,7); ctx.fill(); }
 }
-function sortScanner(){
-  const grid=$('scanGrid'), cards=[...grid.children];
-  const key=c=>{ const st=stores.get(c.dataset.sym), L=st&&st.live;
-    if(S.scanSort==='name') return S.symbols.indexOf(c.dataset.sym);
-    if(S.scanSort==='tss') return -(L&&fin(L.tssPct)?L.tssPct:-1);
-    return -(L&&fin(L.probPct)?L.probPct:-1); };
-  const sorted=cards.slice().sort((a,b)=>key(a)-key(b));
-  if(sorted.some((c,i)=>c!==cards[i])) sorted.forEach(c=>grid.appendChild(c));
+const SORTS={
+  name:st=>S.symbols.indexOf(st.sym), price:st=>st.P[st.P.length-1], tss:st=>st.live&&st.live.tssPct,
+  pk:st=>st.A&&st.A.interval&&1/st.A.interval.mean, rate:st=>st.A&&st.A.spikesPerHour, avg:st=>st.A&&st.A.interval&&st.A.interval.mean/nominal(st.sym),
+  size:st=>st.A&&st.A.econ&&st.A.econ.spikeMed, bleed:st=>st.A&&Math.abs(st.A.mu), bal:st=>st.A&&st.A.hunt&&st.A.hunt.bal.v,
+  ev:st=>{ const x=huntAt(st.A,kNow(),S.cost); return x&&x.ev; }, mem:st=>{ const m=memState(st.sym); return m&&-Math.log10(m.p); },
+  zone:st=>st.live&&st.live.probPct, n:st=>st.A&&st.A.ev&&st.A.ev.length, last:st=>st.live&&st.live.tss
+};
+function sortBoard(){
+  const body=$('boardBody'), rows=[...body.children], fn=SORTS[S.sort.key]||SORTS.tss, d=S.sort.dir;
+  const val=tr=>{ const st=stores.get(tr.dataset.sym); const v=st?fn(st):NaN; return fin(v)?v:NaN; };
+  const sorted=rows.map(tr=>({tr,v:val(tr)})).sort((a,b)=>{ const an=!fin(a.v), bn=!fin(b.v); if(an||bn) return an-bn; return d*(a.v-b.v); }).map(o=>o.tr);
+  if(sorted.some((r,i)=>r!==rows[i])) sorted.forEach(r=>body.appendChild(r));
+}
+function updateHeaders(){ document.querySelectorAll('#boardTable th[data-sort]').forEach(th=>{ if(th.dataset.sort===S.sort.key) th.setAttribute('aria-sort',S.sort.dir>0?'ascending':'descending'); else th.removeAttribute('aria-sort'); }); }
+function updateChips(){
+  document.querySelectorAll('#kindChips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===S.kind));
+  document.querySelectorAll('#flagChips button').forEach(b=>b.setAttribute('aria-pressed',!!S.flags[b.dataset.f]));
+  $('cAll').textContent=S.symbols.length; $('cBoom').textContent=S.symbols.filter(isBoom).length; $('cCrash').textContent=S.symbols.filter(s=>!isBoom(s)).length;
+}
+function rowVisible(sym){
+  const st=stores.get(sym); if(S.kind==='boom'&&!isBoom(sym)) return false; if(S.kind==='crash'&&isBoom(sym)) return false;
+  const L=st&&st.live, A=st&&st.A;
+  if(S.flags.long && !(L&&L.tssPct>=0.9)) return false;
+  if(S.flags.edge){ const x=huntAt(A,kNow(),S.cost); if(!(x&&x.conf&&x.z>0)) return false; }
+  if(S.flags.hot && !(L&&L.state==='hot')) return false;
+  return true;
+}
+function applyFilters(){ let shown=0; document.querySelectorAll('#boardBody tr[data-sym]').forEach(tr=>{ const v=rowVisible(tr.dataset.sym); tr.hidden=!v; if(v) shown++; });
+  let empty=$('boardEmpty'); if(!shown){ if(!empty){ empty=document.createElement('tr'); empty.id='boardEmpty'; empty.innerHTML='<td colspan="15" class="muted" style="text-align:center;height:60px">لا مؤشر يطابق المرشحات الآن.</td>'; $('boardBody').appendChild(empty); } } else if(empty) empty.remove(); }
+function updateK(){ const K=kNow(); $('kOut').textContent=fmtInt(K)+' تك'; $('thPk').firstChild.textContent=`احتمال خلال ${fmtInt(K)} تك`; $('thEv').firstChild.textContent=`قيمة الصيد عند ${fmtInt(K)} تك`; $('sBestLab').textContent=`أعلى قيمة صيد عند ${fmtInt(K)} تك`; refreshStats(); }
+function refreshStats(){ S.symbols.forEach(markScan); dirty.sort=true; lastStrip=0; applyFilters(); schedule(); }
+setInterval(()=>{ if(S.view==='board' && (S.flags.long||S.flags.hot||S.flags.edge)) applyFilters(); },2000);
+
+/* strip */
+let stripLast={t:Date.now(),c:0};
+function renderStrip(){
+  const all=[...stores.values()], loaded=all.filter(s=>s.loaded), an=all.filter(s=>s.A&&!s.A.insufficient);
+  const now=Date.now(), rate=(tickCount-stripLast.c)/Math.max(0.5,(now-stripLast.t)/1000); stripLast={t:now,c:tickCount};
+  $('sLive').textContent=`${loaded.length} / ${all.length}`;
+  $('sLiveSub').textContent=S.mode==='live'?`مباشر · ${fmt(rate,1)} تك/ث`:S.mode==='demo'?'بيانات محاكاة':'جارٍ الاتصال';
+  const cut=now/1000-3600; let hr=0, expH=0;
+  for(const st of an){ for(let k=st.ev.length-1;k>=0;k--){ if(st.T[st.ev[k]]<cut) break; hr++; } expH+=st.A.spikesPerHour; }
+  $('sHour').textContent=fmtInt(hr); $('sHourSub').textContent=an.length?`المتوقع من المعدلات ${fmtInt(expH)}`:' ';
+  let w=null; for(const st of an){ const L=st.live; if(L&&fin(L.tssPct)&&(!w||L.tssPct>w.live.tssPct)) w=st; }
+  if(w){ $('sWait').textContent=`${prettySym(w.sym)} · ${pct(w.live.tssPct,0)}`; $('sWaitSub').textContent=`${fmtInt(w.live.tss)} تك · احتمال التك التالي ما زال ${pct(1/w.A.interval.mean,2)}`; }
+  let b=null, bx=null; for(const st of an){ const x=huntAt(st.A,kNow(),S.cost); if(x&&(!bx||x.ev>bx.ev)){ b=st; bx=x; } }
+  if(b){ $('sBest').innerHTML=`${esc(prettySym(b.sym))} · <span class="${edgeCls(bx)}">${signed(bx.ev,2)}</span>`; $('sBestSub').textContent=bx.conf&&bx.z>0?`مؤكدة بعد تصحيح 20 مؤشراً · z ${fmt(bx.z,1)}`:`غير مؤكدة · z ${fmt(bx.z,1)} أقل من ${Z_CONF} المطلوبة لأفضل 20`; }
+  const mems=an.map(st=>memState(st.sym)).filter(Boolean);
+  $('sMem').textContent=`${mems.filter(m=>m.q<0.05).length} / ${mems.length}`; $('sMemSub').textContent=`ضعيفة قبل التصحيح: ${mems.filter(m=>m.p<0.05&&m.q>=0.05).length}`;
+  const tk=loaded.reduce((a,s)=>a+s.P.length,0), sp=an.reduce((a,s)=>a+s.A.ev.length,0);
+  $('sData').textContent=`${shortNum(tk,0)} تك`; $('sDataSub').textContent=`${fmtInt(sp)} انفجار مكتشف`;
 }
 
+/* live spike tape across all indices */
+const tape=[], tapeKeys=new Set();
+function addTape(o,isNew){ const k=o.sym+'|'+o.t; if(tapeKeys.has(k)) return; tapeKeys.add(k); o.isNew=isNew; tape.push(o); tape.sort((a,b)=>b.t-a.t); while(tape.length>80){ const x=tape.pop(); tapeKeys.delete(x.sym+'|'+x.t); } dirty.tape=true; }
+function renderTape(){
+  $('tapeCount').textContent=tape.length?`${tape.length}`:'';
+  if(!tape.length) return;
+  $('tape').innerHTML=tape.map(o=>`<li data-sym="${esc(o.sym)}" class="${o.isNew&&Date.now()/1000-o.t<4?'new':''}" title="${esc(`${hhmmss(o.t)}${fin(o.gap)?` · بعد ${fmtInt(o.gap)} تك من سابقه`:''}`)}"><b>${esc(prettySym(o.sym))}</b><span class="sz ${isBoom(o.sym)?'pos':'neg'}">${signed(o.size,2)}</span><time>${esc(ago(o.t).replace('قبل ',''))}</time></li>`).join('');
+}
 /* ---------------- selects ---------------- */
 function buildSelects(){
   const opts=`<optgroup label="Boom">${S.symbols.filter(isBoom).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup><optgroup label="Crash">${S.symbols.filter(s=>!isBoom(s)).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup>`;
-  $('symSel').innerHTML=opts; $('labSym').innerHTML=opts; $('symSel').value=S.symbol; $('labSym').value=S.symbol;
+  ['symSel','labSym','huntSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
 }
 function setSymbol(sym){
-  if(!stores.has(sym)) return; S.symbol=sym; save(); $('symSel').value=sym; $('labSym').value=sym;
+  if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym'].forEach(id=>$(id).value=sym);
+  $('huntOut').querySelectorAll('[data-hunt]').forEach(n=>n.remove()); $('huntEmpty').hidden=false; dirty.hunt=true;
   $('labOut').querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=false;
-  if(S.view!=='scanner') ensureDepth(sym);
+  if(S.view!=='board') ensureDepth(sym);
   dirty.chart=true; dirty.kpi=true; dirty.heavy=true; schedule(); applyChartTheme();
 }
 
@@ -511,14 +613,14 @@ function barPath(x,y0,w,h,r){ r=Math.min(r,Math.abs(h),w/2); if(h<=0.5) return `
 /* ---------------- heavy panels ---------------- */
 function renderHeavy(){
   const st=cur(), A=st&&st.A;
-  const none=msg=>{ ['hazardFig','survFig','multiples','sizeFig','hourFig','rocFig','calibFig'].forEach(id=>$(id).innerHTML=''); $('hazardVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testStats').innerHTML=''; $('econStats').innerHTML=''; $('survNote').textContent=''; $('fpTable').tBodies[0].innerHTML=`<tr><td colspan="5" class="muted">${esc(msg)}</td></tr>`; $('logTable').tBodies[0].innerHTML=''; };
+  const none=msg=>{ ['hazardFig','survFig','multiples','sizeFig','hourFig','rocFig','calibFig','eventFig'].forEach(id=>$(id).innerHTML=''); $('eventVerdict').innerHTML=''; $('seqTable').tBodies[0].innerHTML=''; $('hazardVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testVerdict').innerHTML=`<div><p>${esc(msg)}</p></div>`; $('testStats').innerHTML=''; $('econStats').innerHTML=''; $('survNote').textContent=''; $('fpTable').tBodies[0].innerHTML=`<tr><td colspan="5" class="muted">${esc(msg)}</td></tr>`; $('logTable').tBodies[0].innerHTML=''; };
   if(!A) return none('جارٍ التحليل…');
   if(A.insufficient) return none('لا توجد انفجارات كافية في العينة. زد عمق التاريخ أو خفّض حدّ الكشف.');
-  renderHazard(st); renderSurvival(st); renderFingerprint(st); renderTest(st); renderMultiples(st); renderEcon(st); renderHours(st); renderLog(st);
+  renderHazard(st); renderSurvival(st); renderEvent(st); renderSeq(st); renderFingerprint(st); renderTest(st); renderMultiples(st); renderEcon(st); renderHours(st); renderLog(st);
 }
 const ICON_OK='<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.5l2.6 2.5L14 7.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const ICON_EDGE='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2l8 15H2z" fill="none" stroke="var(--zone)" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4M10 14.5v.5" stroke="var(--zone)" stroke-width="1.8" stroke-linecap="round"/></svg>';
-function verdict(el,edge,title,body){ el.dataset.v=edge?'edge':'none'; el.innerHTML=`${edge?ICON_EDGE:ICON_OK}<div><b>${esc(title)}</b><p>${esc(body)}</p></div>`; }
+function verdict(el,edge,title,body){ el.dataset.v=edge==='neg'?'neg':edge?'edge':'none'; el.innerHTML=`${edge?ICON_EDGE:ICON_OK}<div><b>${esc(title)}</b><p>${esc(body)}</p></div>`; }
 
 function renderHazard(st){
   const A=st.A, hz=A.hazard, rows=hz.rows.filter(r=>r.n>=30), avg=A.avgHaz;
@@ -557,6 +659,34 @@ function renderSurvival(st){
   $('survFig').innerHTML=svgWrap(W,H,g+hit,'منحنى البقاء');
   const I=A.interval;
   $('survNote').textContent=`عدد الفواصل ${fmtInt(A.intervals.length)} · المتوسط ${fmtInt(I.mean)} تك · الوسيط ${fmtInt(I.median)} · معامل الاختلاف ${I.cv.toFixed(2)}. القيمة القريبة من 1 تعني توزيعاً عشوائياً بلا ذاكرة؛ القيمة الأقل بوضوح من 1 تعني انتظاماً في التوقيت.`;
+}
+function renderEvent(st){
+  const A=st.A, ev=A.event; if(!ev){ $('eventFig').innerHTML=''; return; }
+  const key=S.evMetric, rows=ev.pre.concat([null],ev.post), thr=ev.thr;
+  const W=1100,H=250,L=36,R=10,T=16,B=34, nb=rows.length, bw=(W-L-R)/nb;
+  const vals=rows.filter(Boolean).map(r=>r[key]).filter(fin), lim=Math.max(thr*1.15,...vals.map(Math.abs))*1.05, ys=sc(-lim,lim,H-B,T);
+  let g=`<rect class="okband" x="${L}" y="${ys(thr)}" width="${W-L-R}" height="${ys(-thr)-ys(thr)}"/>`;
+  g+=yAxis(ys,ticks(-lim,lim,4),L,R,W,v=>v.toFixed(0));
+  rows.forEach((r,i)=>{ if(!r||!fin(r[key])) return; const v=r[key], x=L+i*bw+0.5, out=Math.abs(v)>thr, y0=ys(0), y1=ys(v);
+    g+=`<rect class="hit" x="${x}" y="${Math.min(y0,y1)}" width="${Math.max(1,bw-1)}" height="${Math.max(1,Math.abs(y1-y0))}" fill="var(${r.lag<0?'--ink-2':'--zone'})" opacity="${out?1:0.55}" data-tip="${esc(`${r.lag<0?`قبل الانفجار بـ ${-r.lag} تك`:`بعد نهاية الانفجار بـ ${r.lag} تك`}\n${key==='z'?'اتجاه الحركة':'حجم الحركة'}: z = ${fmt(v,2)}\nمتوسط التك ${fmt(r.m,4)} (العادي ${fmt(A.mu,4)}) · ${fmtInt(r.k)} انفجار`)}"/>`; });
+  const xi=i=>L+i*bw+bw/2;
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${ys(0)}" y2="${ys(0)}"/>`;
+  g+=`<line class="now" x1="${xi(ev.pre.length)}" x2="${xi(ev.pre.length)}" y1="${T}" y2="${H-B}"/><text x="${xi(ev.pre.length)}" y="${T-3}" text-anchor="middle" class="lbl ar">الانفجار</text>`;
+  [-60,-50,-40,-30,-20,-10].forEach(l=>{ const i=ev.pre.findIndex(r=>r.lag===l); if(i>=0) g+=`<text x="${xi(i)}" y="${H-B+14}" text-anchor="middle">${l}</text>`; });
+  [10,20,30,40].forEach(l=>{ const i=ev.post.findIndex(r=>r.lag===l); if(i>=0) g+=`<text x="${xi(ev.pre.length+1+i)}" y="${H-B+14}" text-anchor="middle">+${l}</text>`; });
+  g+=`<text x="${W-R}" y="${H-4}" text-anchor="end" class="ar">تكات قبل الانفجار وبعده · النطاق الرمادي ±${thr.toFixed(2)}</text>`;
+  $('eventFig').innerHTML=svgWrap(W,H,g,'دراسة الحدث');
+  const flagged=rows.filter(r=>r&&(Math.abs(r.z)>thr||Math.abs(r.vz)>thr));
+  if(flagged.length){ const preF=flagged.filter(r=>r.lag<0);
+    verdict($('eventVerdict'),true,preF.length?`بصمة قبل الانفجار عند ${preF.map(r=>r.lag).slice(0,4).join('، ')} تك`:`أثر بعد الانفجار عند +${flagged.map(r=>r.lag).slice(0,4).join('، +')} تك`,
+      `${flagged.length} من ${ev.tests/2} تك تخرج عن نطاق الصدفة المصحح (p المجمعة ${fmtP(ev.p)}). ${preF.length?'إن كانت حقيقية فهي منطقة ما قبل الانفجار التي تبحث عنها؛ تحقق منها على عمق أكبر ومؤشرات أخرى في «صائد الأنماط».':'هذا يصف ما بعد الانفجار، لا ما قبله.'}`); }
+  else verdict($('eventVerdict'),false,'لا بصمة قبل الانفجار',`أكبر انحراف |z| = ${fmt(Math.max(ev.maxZ,ev.maxV),2)} ضمن نطاق الصدفة ±${thr.toFixed(2)} بعد تصحيح ${ev.tests} اختباراً. التكات التي تسبق الانفجار تشبه أي تكات أخرى في الاتجاه والحجم، فلا توجد إشارة سعرية تسبقه في هذه العينة.`);
+}
+function renderSeq(st){
+  const q=st.A.seq||{};
+  $('seqTable').tBodies[0].innerHTML=HYP.map(h=>{ const s=q[h.k]; if(!s||!fin(s.p)) return '';
+    const t=PAT.map.get(h.k+'|'+st.sym), v=t&&t.q<0.05?'<span class="tagp hot">يصمد بعد التصحيح</span>':s.p<0.05?'<span class="tagp watch">دال هنا فقط، لا يصمد</span>':'<span class="tagp">صدفة</span>';
+    return `<tr><td>${esc(h.t)}</td><td class="n">${esc(h.eff(s))}</td><td class="n">${esc(typeof h.exp==='function'?h.exp(s):h.exp)}</td><td class="n">${fmtP(s.p)}</td><td>${v}</td></tr>`; }).join('');
 }
 function renderFingerprint(st){
   const A=st.A, tb=$('fpTable').tBodies[0];
@@ -696,6 +826,157 @@ function labDist(r){
   return svgWrap(W,H,g,'توزيع النتائج العشوائية');
 }
 
+/* ---------------- hunt planner ---------------- */
+function huntOpts(){ return {dir:$('huntDir').value,K:+$('huntK').value||100,stop:Math.max(0,+$('huntStop').value||0),cost:Math.max(0,+$('huntCost').value||0),N:Math.max(1,Math.min(2000,+$('huntN').value||50)),budget:Math.max(0,+$('huntBudget').value||0)}; }
+function renderHuntStatus(){ const st=cur(); $('huntRun').disabled=!(st&&st.A&&!st.A.insufficient); }
+async function runHunt(){
+  const st=cur(); if(!st||!st.A||st.A.insufficient){ toast('انتظر حتى يكتمل تحليل المؤشر'); return; }
+  const o=huntOpts(), pv=Math.max(0,+$('huntPV').value||0);
+  $('huntProg').hidden=false; $('huntRun').disabled=true;
+  try{ const r=await Runner.run('hunt',{key:S.symbol,opts:o}); renderHunt(st,r,o,pv); }
+  catch(e){ toast('تعذّر الحساب: '+e.message); }
+  $('huntProg').hidden=true; $('huntRun').disabled=false;
+}
+const money=(v,pv)=>pv>0&&fin(v)?` ($${(v*pv).toFixed(2)})`:'';
+function renderHunt(st,r,o,pv){
+  const out=$('huntOut'); out.querySelectorAll('[data-hunt]').forEach(n=>n.remove());
+  if(r.insufficient){ $('huntEmpty').hidden=false; $('huntEmpty').textContent='لا توجد صفقات كافية لهذه الإعدادات.'; return; }
+  $('huntEmpty').hidden=true;
+  const s=r.session, cls=r.z>=Z_CONF?'edge':r.z<=-Z_CONF?'neg':false, weak=!cls&&(r.ci[0]>0||r.ci[1]<0);
+  const title=cls==='edge'?`الخطة رابحة على التاريخ حتى بعد تصحيح اختيار المؤشر: ${signed(r.mean,3)} نقطة للصفقة`:cls==='neg'?`الخطة خاسرة على التاريخ: ${signed(r.mean,3)} نقطة للصفقة`:weak?`نتيجة ${r.mean>0?'موجبة':'سالبة'} ضعيفة: ${signed(r.mean,3)} نقطة للصفقة، لا تصمد مع اختيار مؤشر من 20`:`الخطة لا تختلف عن التعادل: ${signed(r.mean,3)} نقطة للصفقة`;
+  const body=`${prettySym(st.sym)} · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · انتظار حتى ${fmtInt(o.K)} تك${o.stop>0?` · وقف ${o.stop} نقطة`:''} · تكلفة ${o.cost}. محسوبة على ${fmtInt(r.m)} لحظة دخول${r.stride>1?` (كل ${r.stride} تك)`:''}. نطاق الثقة 95% من ${signed(r.ci[0],3)} إلى ${signed(r.ci[1],3)} بإعادة معاينة دورات الانفجار، و z = ${fmt(r.z,2)} (المطلوب ${Z_CONF} لأن اختيار الأفضل من 20 مؤشراً يصنع «ميزة» بالصدفة). ${cls==='edge'?'أعد الحساب على عمق أكبر ومؤشرات أخرى قبل الاعتماد عليها.':'النتيجة داخل نطاق الحظ أو تحته.'}`;
+  const sec=document.createElement('div'); sec.dataset.hunt='1'; sec.className='view';
+  const k=[['القيمة المتوقعة / صفقة',signed(r.mean,3)+money(r.mean,pv)],['نسبة الصفقات الرابحة',pct(r.winRate,1)],['الوسيط',signed(r.median,3)],['متوسط المدة',fmtInt(r.avgHold)+' تك'],
+    ['5% الأسوأ أقل من',signed(r.p5,2)],['5% الأفضل أكثر من',signed(r.p95,2)],['أسوأ · أفضل صفقة',`${signed(r.worst,2)} · ${signed(r.best,2)}`],['الخروج: انفجار · وقف · مدة',`${pct(r.whys[0]/r.m,0)} · ${pct(r.whys[1]/r.m,0)} · ${pct(r.whys[2]/r.m,0)}`]];
+  const sk=[['احتمال إنهاء الجلسة رابحاً',pct(s.pPos,0)],['احتمال خسارة الميزانية كاملة',fin(s.pRuin)?pct(s.pRuin,1):'—'],['نتيجة الجلسة الوسيطة',signed(s.endMed,1)+money(s.endMed,pv)],['90% من الجلسات بين',`${signed(s.end5,1)} … ${signed(s.end95,1)}`],['أقصى تراجع: وسيط · 95%',`${fmt(s.ddMed,1)} · ${fmt(s.dd95,1)}`]];
+  sec.innerHTML=`<div class="verdict" data-v="${cls||'none'}">${cls==='edge'?ICON_EDGE:ICON_OK}<div><b>${esc(title)}</b><p>${esc(body)}</p></div></div>
+    <section class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val" style="font-size:1.05rem">${esc(x[1])}</span></div>`).join('')}</section>
+    <div class="grid2 wide-start">
+      <section class="card"><div class="card-head"><h3>جلسة من ${fmtInt(s.N)} صفقة: 1,000 محاكاة</h3><p>كل محاكاة تعيد معاينة التاريخ أولاً، فالمروحة تشمل عدم اليقين في التقدير نفسه.</p></div>
+        <div class="figure scroll" dir="ltr">${fanChart(s,o)}</div>
+        <div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--band) 30%,transparent)"></i>50% من الجلسات</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 15%,transparent)"></i>90% من الجلسات</span><span><i class="sw line" style="background:var(--zone)"></i>الوسيط</span>${o.budget>0?'<span><i class="sw" style="background:var(--down);height:2px"></i>حد الميزانية</span>':''}</div>
+        <dl class="stats">${sk.map(x=>`<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl></section>
+      <section class="card"><div class="card-head"><h3>توزيع نتيجة الصفقة الواحدة</h3><p>كل لحظات الدخول الممكنة في التاريخ</p></div><div class="figure" dir="ltr">${pnlHist(r)}</div></section>
+    </div>`;
+  out.appendChild(sec);
+}
+function fanChart(s,o){
+  const W=620,H=270,L=48,R=10,T=12,B=30, n=s.at.length, xs=sc(0,s.N,L,W-R);
+  const all=s.fan.p5.concat(s.fan.p95,[0]); if(o.budget>0) all.push(-o.budget);
+  const mn=Math.min(...all), mx=Math.max(...all), pad=(mx-mn)*0.06||1, ys=sc(mn-pad,mx+pad,H-B,T);
+  let g=yAxis(ys,ticks(mn-pad,mx+pad,5),L,R,W,v=>shortNum(v,1));
+  const band=(a,b,c)=>`<path class="${c}" d="M${s.at.map((t,i)=>`${xs(t)},${ys(s.fan[a][i])}`).join('L')}L${s.at.map((t,i)=>[t,i]).reverse().map(([t,i])=>`${xs(t)},${ys(s.fan[b][i])}`).join('L')}Z"/>`;
+  g+=band('p95','p5','bandfill')+band('p75','p25','bandfill2');
+  s.paths.forEach(p=>{ g+=`<polyline class="ln muted thin" points="${p.map((v,i)=>`${xs(s.at[i])},${ys(v)}`).join(' ')}"/>`; });
+  g+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${ys(0)}" y2="${ys(0)}"/>`;
+  if(o.budget>0) g+=`<line class="now" x1="${L}" x2="${W-R}" y1="${ys(-o.budget)}" y2="${ys(-o.budget)}"/><text x="${L+4}" y="${ys(-o.budget)-4}" class="lbl ar">الميزانية</text>`;
+  g+=`<polyline class="ln zone" points="${s.at.map((t,i)=>`${xs(t)},${ys(s.fan.p50[i])}`).join(' ')}"/>`;
+  ticks(0,s.N,5).filter(Number.isInteger).forEach(v=>g+=`<text x="${xs(v)}" y="${H-B+15}" text-anchor="middle">${v}</text>`);
+  g+=`<text x="${W-R}" y="${H-3}" text-anchor="end" class="ar">رقم الصفقة</text>`;
+  for(let i=0;i<n;i+=Math.max(1,Math.floor(n/25))) g+=`<rect x="${xs(s.at[i])-6}" y="${T}" width="12" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`بعد ${s.at[i]} صفقة\nالوسيط ${signed(s.fan.p50[i],1)}\n50%: ${signed(s.fan.p25[i],1)} … ${signed(s.fan.p75[i],1)}\n90%: ${signed(s.fan.p5[i],1)} … ${signed(s.fan.p95[i],1)}`)}"/>`;
+  return svgWrap(W,H,g,'مروحة نتائج الجلسة');
+}
+function pnlHist(r){
+  const h=r.hist, W=380,H=230,L=34,R=8,T=12,B=30, nb=h.counts.length, ym=Math.max(...h.counts)*1.1, ys=sc(0,ym,H-B,T), xw=(W-L-R)/nb, xs=sc(h.lo,h.lo+h.bw*nb,L,W-R);
+  let g=yAxis(ys,ticks(0,ym,3).filter(Number.isInteger),L,R,W,v=>shortNum(v,0));
+  h.counts.forEach((c,k)=>{ const x0=h.lo+k*h.bw, x=L+k*xw+0.5, y0=ys(0); g+=`<path class="bar hit ${x0+h.bw/2>=0?'up':'down'}" d="${barPath(x,y0,Math.max(1,xw-1),y0-ys(c),1.5)}" data-tip="${esc(`${signed(x0,2)} إلى ${signed(x0+h.bw,2)}\nعدد الصفقات ${fmtInt(c)}`)}"/>`; });
+  if(0>h.lo && 0<h.lo+h.bw*nb) g+=`<line class="ref" x1="${xs(0)}" x2="${xs(0)}" y1="${T}" y2="${H-B}"/>`;
+  g+=`<line class="now" style="stroke:var(--zone)" x1="${xs(Math.max(h.lo,Math.min(h.lo+h.bw*nb,r.mean)))}" x2="${xs(Math.max(h.lo,Math.min(h.lo+h.bw*nb,r.mean)))}" y1="${T}" y2="${H-B}"/>`;
+  ticks(h.lo,h.lo+h.bw*nb,4).forEach(v=>g+=`<text x="${xs(v)}" y="${H-B+14}" text-anchor="middle">${shortNum(v,1)}</text>`);
+  g+=`<text x="${W-R}" y="${H-3}" text-anchor="end" class="ar">نقاط · الخط البرتقالي = المتوسط</text>`;
+  return svgWrap(W,H,g,'توزيع نتيجة الصفقة');
+}
+function renderHuntGrid(){
+  const st=cur(), A=st&&st.A, o=huntOpts();
+  const msg=t=>{ $('evkFig').innerHTML=`<p class="empty">${esc(t)}</p>`; $('pcFig').innerHTML=''; };
+  renderCmp(o);
+  if(!A) return msg('جارٍ التحليل…'); if(A.insufficient||!A.hunt) return msg('انفجارات قليلة في العينة.');
+  const h=A.hunt, rows=h.Ks.map(K=>Object.assign({K},huntAt(A,K,o.cost,o.dir)));
+  $('evkSub').textContent=`${prettySym(st.sym)} · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · تكلفة ${o.cost} · ${h.C} دورة انفجار`;
+  const W=560,H=250,L=46,R=12,T=14,B=34, lx=v=>Math.log10(v), xs=sc(lx(h.Ks[0]),lx(h.Ks[h.Ks.length-1]),L,W-R);
+  const vals=rows.flatMap(r=>[r.lo,r.hi]).concat([0]).filter(fin), mn=Math.min(...vals), mx=Math.max(...vals), pad=(mx-mn)*0.08||1, ys=sc(mn-pad,mx+pad,H-B,T);
+  let g=yAxis(ys,ticks(mn-pad,mx+pad,5),L,R,W,v=>shortNum(v,2));
+  g+=`<path class="cifill" d="M${rows.map(r=>`${xs(lx(r.K))},${ys(r.hi)}`).join('L')}L${rows.slice().reverse().map(r=>`${xs(lx(r.K))},${ys(r.lo)}`).join('L')}Z"/>`;
+  g+=`<line class="ref" x1="${L}" x2="${W-R}" y1="${ys(0)}" y2="${ys(0)}"/>`;
+  g+=`<polyline class="ln zone" points="${rows.map(r=>`${xs(lx(r.K))},${ys(r.ev)}`).join(' ')}"/>`;
+  rows.forEach(r=>{ g+=`<circle class="pt ${r.conf?'zone':'muted'} hit" r="4" cx="${xs(lx(r.K))}" cy="${ys(r.ev)}" data-tip="${esc(`K = ${fmtInt(r.K)} تك\nالقيمة المتوقعة ${signed(r.ev,3)} نقطة\nنطاق 95%: ${signed(r.lo,3)} … ${signed(r.hi,3)}\nاحتمال الاصطياد ${pct(r.pc,1)}`)}"/>`; });
+  const sel=rows.find(r=>r.K===o.K); if(sel) g+=`<line class="now" style="stroke:var(--ink-2);stroke-dasharray:3 3" x1="${xs(lx(sel.K))}" x2="${xs(lx(sel.K))}" y1="${T}" y2="${H-B}"/>`;
+  const KL=h.Ks.filter(K=>[1,3,10,30,100,300,1000,3000].includes(K));
+  KL.forEach(K=>{ g+=`<text x="${xs(lx(K))}" y="${H-B+14}" text-anchor="middle">${shortNum(K,0)}</text>`; });
+  g+=`<text x="${W-R}" y="${H-5}" text-anchor="end" class="ar">أقصى انتظار K (تك، مقياس لوغاريتمي)</text>`;
+  $('evkFig').innerHTML=svgWrap(W,H,g,'القيمة المتوقعة حسب K');
+  { const ys2=sc(0,1,H-B,T); let g2=yAxis(ys2,[0,.25,.5,.75,1],L,R,W,v=>Math.round(v*100)+'%');
+    g2+=`<polyline class="ln zone" style="stroke-dasharray:5 4" points="${rows.map(r=>`${xs(lx(r.K))},${ys2(r.pt)}`).join(' ')}"/>`;
+    g2+=`<polyline class="ln ink" points="${rows.map(r=>`${xs(lx(r.K))},${ys2(r.pc)}`).join(' ')}"/>`;
+    rows.forEach(r=>{ g2+=`<circle class="pt ink hit" r="3.5" cx="${xs(lx(r.K))}" cy="${ys2(r.pc)}" data-tip="${esc(`K = ${fmtInt(r.K)}\nفعلي ${pct(r.pc,1)} · بلا ذاكرة ${pct(r.pt,1)}`)}"/>`; });
+    KL.forEach(K=>{ g2+=`<text x="${xs(lx(K))}" y="${H-B+14}" text-anchor="middle">${shortNum(K,0)}</text>`; });
+    g2+=`<text x="${W-R}" y="${H-5}" text-anchor="end" class="ar">أقصى انتظار K (تك)</text>`;
+    $('pcFig').innerHTML=svgWrap(W,H,g2,'احتمال الاصطياد'); }
+}
+function renderCmp(o){
+  o=o||huntOpts();
+  $('cmpSub').textContent=`أقصى انتظار ${fmtInt(o.K)} تك · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · تكلفة ${o.cost} نقطة. مرتبة حسب القيمة المتوقعة.`;
+  const rows=S.symbols.map(sym=>{ const A=stores.get(sym).A; return {sym,x:A&&!A.insufficient?huntAt(A,o.K,o.cost,o.dir):null}; });
+  rows.sort((a,b)=>(b.x?b.x.ev:-Infinity)-(a.x?a.x.ev:-Infinity));
+  $('cmpTable').tBodies[0].innerHTML=rows.map(({sym,x})=>`<tr data-sym="${esc(sym)}" style="cursor:pointer"><td>${esc(prettySym(sym))}</td>${x?`<td class="n">${pct(x.pc,1)}</td><td class="n">${signed(x.win,2)}</td><td class="n">${signed(x.loss,2)}</td><td class="n ${edgeCls(x)}">${signed(x.ev,3)}</td><td class="n">${signed(x.lo,2)} … ${signed(x.hi,2)}</td><td>${edgeTag(x)}</td>`:'<td colspan="6" class="muted">لا بيانات كافية أو الأفق أطول من 3× متوسط الفاصل</td>'}</tr>`).join('');
+}
+
+/* ---------------- pattern hunter: every hypothesis × every index, Benjamini-Hochberg ---------------- */
+const HYP=[
+  {k:'hazard',t:'الانتظار الطويل يقرّب الانفجار',eff:s=>`×${fmt(s.ratio,2)}`,exp:'×1.00'},
+  {k:'quick',t:'الانفجار يتبعه انفجار سريع',eff:s=>`${fmtInt(s.obs)} / ${fmt(s.exp,1)}`,exp:'النسبة ×1'},
+  {k:'disp',t:'الانفجارات تتجمع في فترات نشاط',eff:s=>`D = ${fmt(s.D,2)}`,exp:'D = 1'},
+  {k:'ac',t:'الفاصل الطويل يتبعه فاصل طويل',eff:s=>`r = ${signed(s.r,2)}`,exp:'r = 0'},
+  {k:'size',t:'الانفجار الكبير يتبعه انتظار أطول',eff:s=>`r = ${signed(s.r,2)}`,exp:'r = 0'},
+  {k:'ks',t:'توزيع الفواصل يختلف عن العشوائي',eff:s=>`D = ${fmt(s.D,3)}`,exp:'هندسي'},
+  {k:'pre',t:'للسعر بصمة قبل الانفجار أو بعده',eff:s=>`|z| أقصى ${fmt(s.maxZ,2)}`,exp:'ضمن الصدفة'},
+  {k:'sec',t:'ثوانٍ معينة من الدقيقة',eff:s=>`χ² = ${fmt(s.chi,1)}`,exp:`χ² ≈ 5`},
+  {k:'digit',t:'آخر رقم في السعر قبل الانفجار',eff:s=>`χ² = ${fmt(s.chi,1)}`,exp:'χ² ≈ 9'},
+  {k:'hour',t:'ساعات معينة من اليوم',eff:s=>`χ² = ${fmt(s.chi,1)}`,exp:s=>`χ² ≈ ${s.df}`},
+  {k:'model',t:'نموذج المؤشرات الستة يتنبأ',eff:s=>`AUC ${fmt(s.auc,3)}`,exp:'AUC 0.5'}
+];
+let PAT={m:0,tests:[],map:new Map()}, patVer=0;
+function computePatterns(){
+  const tests=[];
+  for(const sym of S.symbols){ const st=stores.get(sym), A=st&&st.A; if(!A||A.insufficient||!A.seq) continue;
+    for(const h of HYP){ const s=A.seq[h.k]; if(s&&fin(s.p)) tests.push({h:h.k,sym,p:s.p,s}); } }
+  const m=tests.length, ord=tests.slice().sort((a,b)=>a.p-b.p); let mq=1;
+  for(let i=m-1;i>=0;i--){ mq=Math.min(mq,ord[i].p*m/(i+1)); ord[i].q=mq; }
+  PAT={m,tests,map:new Map(tests.map(t=>[t.h+'|'+t.sym,t]))}; patVer++;
+}
+const shortSym=s=>(isBoom(s)?'B':'C')+String(s).replace(/^(BOOM|CRASH)/i,'');
+function renderPatterns(){
+  const m=PAT.m, raw=PAT.tests.filter(t=>t.p<0.05), bh=PAT.tests.filter(t=>t.q<0.05), nIdx=new Set(PAT.tests.map(t=>t.sym)).size;
+  $('pTests').textContent=fmtInt(m); $('pTestsSub').textContent=`${HYP.length} فرضية × ${nIdx} مؤشر`;
+  $('pExp').textContent=fmt(m*0.05,1);
+  $('pRaw').textContent=fmtInt(raw.length); $('pRawSub').textContent=raw.length<=m*0.05*1.6?'قريب مما تنتجه الصدفة':'أكثر مما تنتجه الصدفة';
+  $('pBH').textContent=fmtInt(bh.length); $('pBHSub').textContent=bh.length?bh.slice(0,3).map(t=>`${shortSym(t.sym)}: ${HYP.find(h=>h.k===t.h).t}`).join(' · '):'لا شيء يصمد';
+  const syms=S.symbols.filter(s=>PAT.tests.some(t=>t.sym===s));
+  const color=p=>{ const v=Math.min(1,-Math.log10(Math.max(p,1e-6))/4); return `color-mix(in srgb,var(--zone) ${Math.round(v*85)}%,var(--surface-2))`; };
+  $('heatScale').innerHTML='p:'+[1,0.3,0.1,0.05,0.01,0.001].map(p=>`<span style="display:inline-flex;align-items:center;gap:4px"><i style="background:${color(p)}"></i>${p}</span>`).join('')+'<span style="display:inline-flex;align-items:center;gap:4px;margin-inline-start:8px"><i style="outline:2px solid var(--zone);outline-offset:-2px;background:var(--surface-2)"></i>يصمد بعد التصحيح</span>';
+  if(!syms.length){ $('heatWrap').innerHTML='<p class="empty">بانتظار تحليل المؤشرات…</p>'; }
+  else $('heatWrap').innerHTML=`<table class="heat"><thead><tr><th class="hyp">الفرضية</th>${syms.map(s=>`<th title="${esc(prettySym(s))}">${esc(shortSym(s))}</th>`).join('')}<th class="hyp" style="min-width:150px">الحكم</th></tr></thead><tbody>${HYP.map(h=>{
+    const cells=syms.map(sym=>{ const t=PAT.map.get(h.k+'|'+sym); if(!t) return '<td><span class="c">·</span></td>';
+      const tip=`${prettySym(sym)} · ${h.t}\nالمقاس ${h.eff(t.s)} · المتوقع لو عشوائي ${typeof h.exp==='function'?h.exp(t.s):h.exp}\np = ${fmtP(t.p)} · بعد التصحيح q = ${fmtP(t.q)}`;
+      return `<td><span class="c hit${t.q<0.05?' q':''}" style="background:${color(t.p)}" data-tip="${esc(tip)}">${t.p<0.001?'***':t.p<0.01?'**':t.p<0.05?'*':''}</span></td>`; }).join('');
+    const ts=PAT.tests.filter(t=>t.h===h.k), nb=ts.filter(t=>t.q<0.05).length, nr=ts.filter(t=>t.p<0.05).length;
+    const v=nb?`<span class="tagp hot">يصمد في ${nb}</span>`:nr?`<span class="tagp">${nr} دال قبل التصحيح فقط</span>`:'<span class="tagp">لا دليل</span>';
+    return `<tr><th class="hyp" scope="row">${esc(h.t)}</th>${cells}<td class="v">${v}</td></tr>`; }).join('')}</tbody></table>`;
+  const sy=syncTest(), el=$('syncVerdict');
+  if(!sy) el.innerHTML='<div><p>بانتظار مؤشرين على الأقل.</p></div>';
+  else verdict(el, sy.p<0.05/ (m+1) && sy.z>0, sy.z>0&&sy.p<0.05/(m+1)?`تتزامن أكثر من الصدفة: ${fmtInt(sy.obs)} مرة مقابل ${fmt(sy.exp,1)} متوقعة`:`لا تزامن يُذكر: ${fmtInt(sy.obs)} تزامن مقابل ${fmt(sy.exp,1)} متوقعة بالصدفة`,
+    `فحصنا ${fmtInt(sy.spikes)} انفجاراً في ${sy.idx} مؤشراً: كم مرة انفجر مؤشر آخر خلال ثانية واحدة منه. z = ${fmt(sy.z,2)}، p = ${fmtP(sy.p)}. ${sy.z>0&&sy.p<0.05/(m+1)?'تحقق على عمق أكبر قبل الاعتماد عليه.':'انفجار مؤشر لا يخبرك بشيء عن انفجار مؤشر آخر.'}`);
+}
+function syncTest(){
+  const L=[]; for(const sym of S.symbols){ const st=stores.get(sym); if(!st||!st.A||st.A.insufficient||st.P.length<2) continue; const t0=st.T[0], t1=st.T[st.T.length-1];
+    L.push({sym,set:new Set(st.ev.map(i=>st.T[i])),t0,t1,rate:st.ev.length/Math.max(1,t1-t0)}); }
+  if(L.length<2) return null;
+  let obs=0, exp=0, n=0;
+  for(const a of L) for(const t of a.set){ n++; for(const b of L){ if(b===a||t<b.t0||t>b.t1) continue; exp+=3*b.rate; if(b.set.has(t-1)||b.set.has(t)||b.set.has(t+1)) obs++; } }
+  obs/=2; exp/=2; const z=(obs-exp)/Math.sqrt(Math.max(exp,1e-9));
+  return {obs,exp,z,p:E.pNorm2(z),idx:L.length,spikes:n};
+}
+
 /* ---------------- alerts ---------------- */
 const alertLog=[]; let unread=0, audio=null;
 function fireAlert(st,kind,text){
@@ -739,27 +1020,40 @@ function exportTicks(){
 }
 
 /* ---------------- router + events ---------------- */
+const VIEWS=['board','analysis','hunt','patterns','lab'];
 function route(){
-  const h=(location.hash||'').slice(1), v=['scanner','analysis','lab'].includes(h)?h:'scanner';
-  S.view=v; ['scanner','analysis','lab'].forEach(x=>$('view-'+x).hidden=x!==v);
+  const h=(location.hash||'').slice(1), v=VIEWS.includes(h)?h:'board';
+  S.view=v; VIEWS.forEach(x=>$('view-'+x).hidden=x!==v);
   document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.view===v)); document.querySelectorAll('.tabs a').forEach(a=>{ if(a.dataset.view===v) a.setAttribute('aria-current','page'); });
-  if(v!=='scanner'){ ensureDepth(S.symbol); dirty.chart=true; dirty.kpi=true; dirty.heavy=true; }
-  else { S.symbols.forEach(markScan); dirty.sort=true; }
+  if(v!=='board'){ ensureDepth(S.symbol); dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.hunt=true; }
+  else { S.symbols.forEach(markScan); dirty.sort=true; dirty.tape=true; lastStrip=0; }
+  if(v==='patterns') renderPatterns();
   schedule();
 }
 window.addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
-  const card=e.target.closest('.scard'); if(card){ setSymbol(card.dataset.sym); return; }
+  const row=e.target.closest('#boardBody tr[data-sym], #tape li[data-sym], #cmpTable tr[data-sym]'); if(row){ setSymbol(row.dataset.sym); location.hash='#analysis'; return; }
+  const th=e.target.closest('#boardTable th[data-sort]'); if(th){ const k=th.dataset.sort; S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:k==='name'||k==='last'?1:-1}; save(); updateHeaders(); dirty.sort=true; schedule(); return; }
+  const kc=e.target.closest('#kindChips button'); if(kc){ S.kind=kc.dataset.k; save(); updateChips(); applyFilters(); return; }
+  const fc=e.target.closest('#flagChips button'); if(fc){ S.flags[fc.dataset.f]=!S.flags[fc.dataset.f]; save(); updateChips(); applyFilters(); return; }
+  const eb=e.target.closest('#evSeg button'); if(eb){ S.evMetric=eb.dataset.m; document.querySelectorAll('#evSeg button').forEach(b=>b.setAttribute('aria-pressed',b===eb)); const st=cur(); if(st&&st.A&&!st.A.insufficient) renderEvent(st); return; }
   const mb=e.target.closest('#modeSeg button'); if(mb){ S.chartMode=mb.dataset.mode; save(); document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b===mb)); chartSym=null; dirty.chart=true; schedule(); return; }
   const rb=e.target.closest('#rangeSeg button'); if(rb){ S.range=+rb.dataset.range; document.querySelectorAll('#rangeSeg button').forEach(b=>b.setAttribute('aria-pressed',b===rb)); showRange(S.range); return; }
 });
 $('symSel').addEventListener('change',e=>setSymbol(e.target.value));
 $('labSym').addEventListener('change',e=>setSymbol(e.target.value));
+$('huntSym').addEventListener('change',e=>setSymbol(e.target.value));
+$('boardBody').addEventListener('keydown',e=>{ const tr=e.target.closest('tr[data-sym]'); if(tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); setSymbol(tr.dataset.sym); location.hash='#analysis'; } });
+$('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); });
+$('kSlider').addEventListener('change',()=>save());
+$('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
+$('huntRun').addEventListener('click',runHunt);
+['huntDir','huntCost'].forEach(id=>$(id).addEventListener('change',()=>{ dirty.hunt=true; schedule(); }));
+$('huntK').addEventListener('change',()=>{ dirty.hunt=true; schedule(); });
 $('depth').addEventListener('change',e=>{ S.depth=+e.target.value; save(); ensureDepth(S.symbol); });
 const reanalyzeAll=()=>{ S.symbols.forEach(s=>requestAnalysis(s,s===S.symbol)); };
-$('horizon').addEventListener('change',e=>{ S.H=+e.target.value; save(); document.querySelectorAll('[data-f="probLab"]').forEach(n=>n.textContent=`احتمال خلال ${S.H} تك (نموذج · نظري)`); reanalyzeAll(); });
+$('horizon').addEventListener('change',e=>{ S.H=+e.target.value; save(); reanalyzeAll(); });
 $('sens').addEventListener('change',e=>{ S.sens=+e.target.value; save(); reanalyzeAll(); });
-$('scanSort').addEventListener('change',e=>{ S.scanSort=e.target.value; save(); dirty.sort=true; schedule(); });
 $('retry').addEventListener('click',()=>{ setLoading('جارٍ الاتصال…'); connect(); });
 $('wsGo').addEventListener('click',()=>{ S.customUrl=$('wsUrl').value.trim(); save(); openDrawer(false); connect(); });
 $('openDrawer').addEventListener('click',()=>openDrawer(true));
@@ -779,19 +1073,23 @@ $('labTssWrap').hidden=true;
 $('expSpikes').addEventListener('click',exportSpikes);
 $('expTicks').addEventListener('click',exportTicks);
 if(!SANDBOXED){ $('themeBtn').hidden=false; if(S.theme) document.documentElement.dataset.theme=S.theme;
-  $('themeBtn').addEventListener('click',()=>{ const dark=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase()==='#0c131e'; S.theme=dark?'light':'dark'; document.documentElement.dataset.theme=S.theme; save(); applyChartTheme(); }); }
+  $('themeBtn').addEventListener('click',()=>{ const th=document.documentElement.dataset.theme, dark=th?th==='dark':matchMedia('(prefers-color-scheme: dark)').matches; S.theme=dark?'light':'dark'; document.documentElement.dataset.theme=S.theme; save(); applyChartTheme(); }); }
 const tip=$('tip');
 document.addEventListener('mousemove',e=>{ const t=e.target.closest&&e.target.closest('[data-tip]');
   if(!t){ tip.hidden=true; return; } tip.textContent=''; t.dataset.tip.split('\n').forEach((l,i)=>{ if(i) tip.appendChild(document.createElement('br')); tip.appendChild(document.createTextNode(l)); });
   tip.hidden=false; const w=tip.offsetWidth,h=tip.offsetHeight; let x=e.clientX+14,y=e.clientY+14; if(x+w>innerWidth-8) x=e.clientX-w-14; if(y+h>innerHeight-8) y=e.clientY-h-14; tip.style.left=x+'px'; tip.style.top=y+'px'; });
 const mq=matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener&&mq.addEventListener('change',applyChartTheme);
 new MutationObserver(applyChartTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-setInterval(()=>{ if(S.view==='scanner') { S.symbols.forEach(markScan); schedule(); } },5000);
+setInterval(()=>{ if(S.view==='board') { S.symbols.forEach(markScan); dirty.tape=true; schedule(); } },5000);
 
 /* ---------------- boot ---------------- */
 restore();
-$('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('scanSort').value=S.scanSort; $('wsUrl').value=S.customUrl||'';
+$('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('wsUrl').value=S.customUrl||'';
+$('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $('costIn').value=String(S.cost);
+$('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
+$('huntK').value=String(kNow());
+updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
-ensureStores(); buildScanner(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');
+ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');
 connect();
 })();

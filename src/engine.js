@@ -11,6 +11,22 @@ function median(arr){ return quant(sortedCopy(arr),.5); }
 function wilson(k,n,z){ z=z||1.96; if(!n) return [NaN,NaN]; const p=k/n, d=1+z*z/n, c=p+z*z/(2*n), m=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n)); return [Math.max(0,(c-m)/d),Math.min(1,(c+m)/d)]; }
 function twoPropZ(k1,n1,k2,n2){ if(!n1||!n2) return NaN; const p=(k1+k2)/(n1+n2); const se=Math.sqrt(p*(1-p)*(1/n1+1/n2)); return se>0?(k1/n1-k2/n2)/se:NaN; }
 function binOf(v,edges){ let b=0; while(b<edges.length && v>edges[b]) b++; return b; }
+const fin=Number.isFinite;
+/* p-values */
+function erfc(x){ const z=Math.abs(x), t=1/(1+0.5*z);
+  const r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+  return x>=0?r:2-r; }
+function pNorm2(z){ return fin(z)? Math.min(1,erfc(Math.abs(z)/Math.SQRT2)) : NaN; }
+function gammaln(x){ const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5]; let y=x, tmp=x+5.5; tmp-=(x+0.5)*Math.log(tmp); let ser=1.000000000190015; for(let j=0;j<6;j++) ser+=c[j]/++y; return -tmp+Math.log(2.5066282746310005*ser/x); }
+function gammaQ(a,x){
+  if(!(x>0)) return 1;
+  if(x<a+1){ let sum=1/a, del=sum, ap=a; for(let k=0;k<1000;k++){ ap++; del*=x/ap; sum+=del; if(Math.abs(del)<Math.abs(sum)*1e-13) break; } return Math.max(0,1-sum*Math.exp(-x+a*Math.log(x)-gammaln(a))); }
+  let b=x+1-a, c=1e300, d=1/b, h=d; for(let i=1;i<1000;i++){ const an=-i*(i-a); b+=2; d=an*d+b; if(Math.abs(d)<1e-300) d=1e-300; c=b+an/c; if(Math.abs(c)<1e-300) c=1e-300; d=1/d; const del=d*c; h*=del; if(Math.abs(del-1)<1e-13) break; }
+  return Math.min(1,Math.exp(-x+a*Math.log(x)-gammaln(a))*h); }
+function pChi2(x,df){ return df>0&&fin(x)? gammaQ(df/2,x/2) : NaN; }
+function pKS(D,n){ const en=Math.sqrt(n), lam=(en+0.12+0.11/en)*D; if(lam<0.3) return 1; let s=0; for(let j=1;j<=100;j++){ const t=2*(j%2?1:-1)*Math.exp(-2*lam*lam*j*j); s+=t; if(Math.abs(t)<1e-12) break; } return Math.max(0,Math.min(1,s)); }
+function corr(a,b){ const n=Math.min(a.length,b.length); if(n<3) return NaN; let ma=0,mb=0; for(let i=0;i<n;i++){ ma+=a[i]; mb+=b[i]; } ma/=n; mb/=n; let sab=0,saa=0,sbb=0; for(let i=0;i<n;i++){ const x=a[i]-ma, y=b[i]-mb; sab+=x*y; saa+=x*x; sbb+=y*y; } return saa>0&&sbb>0? sab/Math.sqrt(saa*sbb) : NaN; }
+function chi2Test(obs,exp){ let x=0,k=0; for(let i=0;i<obs.length;i++){ if(!(exp[i]>0)) continue; x+=(obs[i]-exp[i])**2/exp[i]; k++; } return {chi:x,df:k-1,p:pChi2(x,k-1)}; }
 
 /* ---------- spike detection ---------- */
 function detect(P,s,sens){
@@ -139,6 +155,154 @@ function auc(scores,ys){
   return {auc:A,se,roc,np,nn};
 }
 
+/* ---------- spike cycles: each cycle = drift segment after a spike + the next spike ---------- */
+function spikeEnds(sp,ev,n){ const out=new Int32Array(ev.length); for(let k=0;k<ev.length;k++){ let e=ev[k]; while(e+1<n && sp[e+1]) e++; out[k]=e; } return out; }
+
+/* Hunting economics, exact on history. Entry = close of any normal tick; hold up to K ticks in the spike direction;
+   exit at the end of the spike if it comes within K ticks, otherwise at tick i+K. Cycles are independent under a
+   memoryless process, so the bootstrap resamples whole cycles. */
+const HUNT_KS=[1,2,3,5,8,10,15,20,30,50,75,100,150,200,300,500,750,1000,1500,2000,3000];
+function huntGrid(P,ev,endOf,s,meanInt){
+  const Ks=HUNT_KS.filter(k=>k<=Math.max(50,meanInt*3)), nk=Ks.length, C=ev.length-1, n=P.length;
+  if(C<3) return null;
+  const sums=new Float64Array(C*nk), cnts=new Float64Array(C*nk), cat=new Float64Array(C*nk), winS=new Float64Array(nk), lossS=new Float64Array(nk), lossN=new Float64Array(nk);
+  const gain=new Float64Array(C), len=new Float64Array(C), spk=new Float64Array(C), dr=new Float64Array(C);
+  for(let c=1;c<=C;c++){
+    const a=endOf[c-1], e=ev[c], zEnd=P[endOf[c]], row=(c-1)*nk;
+    gain[c-1]=s*(P[endOf[c]]-P[a]); len[c-1]=endOf[c]-a; spk[c-1]=s*(zEnd-P[e-1]); dr[c-1]=s*(P[e-1]-P[a]);
+    for(let i=a;i<e;i++){
+      const tau=e-i, pi=P[i];
+      for(let k=0;k<nk;k++){ const K=Ks[k]; let pnl;
+        if(tau<=K){ pnl=s*(zEnd-pi); cat[row+k]++; winS[k]+=pnl; }
+        else { if(i+K>=n) continue; pnl=s*(P[i+K]-pi); lossS[k]+=pnl; lossN[k]++; }
+        sums[row+k]+=pnl; cnts[row+k]++; }
+    }
+  }
+  const est=(w)=>{ const S=new Float64Array(nk), N=new Float64Array(nk), H=new Float64Array(nk);
+    for(let c=0;c<C;c++){ const wc=w?w[c]:1; if(!wc) continue; for(let k=0;k<nk;k++){ S[k]+=wc*sums[c*nk+k]; N[k]+=wc*cnts[c*nk+k]; H[k]+=wc*cat[c*nk+k]; } }
+    return {ev:Array.from(S,(v,k)=>v/N[k]), pc:Array.from(H,(v,k)=>v/N[k]), N}; };
+  const base=est(null);
+  const ratio=(num,den,w)=>{ let a=0,b=0; for(let c=0;c<C;c++){ const wc=w?w[c]:1; a+=wc*num[c]; b+=wc*den[c]; } return a/b; };
+  const negDr=Array.from(dr,v=>-v);
+  const B=300, R=rng(97), evB=Array.from({length:nk},()=>new Float64Array(B)), holdB=new Float64Array(B), balB=new Float64Array(B), w=new Float64Array(C);
+  for(let b=0;b<B;b++){ w.fill(0); for(let c=0;c<C;c++) w[Math.floor(R()*C)]++;
+    const r=est(w); for(let k=0;k<nk;k++) evB[k][b]=r.ev[k];
+    holdB[b]=ratio(gain,len,w)*100; balB[b]=ratio(spk,negDr,w); }
+  const ci=a=>{ const x=Float64Array.from(a.filter(fin)); x.sort(); return [quant(x,.025),quant(x,.975)]; };
+  const q=1/meanInt, sdOf=a=>{ let m=0,c=0; for(const v of a) if(fin(v)){ m+=v; c++; } m/=c; let v2=0; for(const v of a) if(fin(v)) v2+=(v-m)**2; return Math.sqrt(v2/Math.max(1,c-1)); };
+  return {Ks, C, ev:base.ev, se:evB.map(sdOf), lo:evB.map(a=>ci(a)[0]), hi:evB.map(a=>ci(a)[1]), pCatch:base.pc, pTheo:Ks.map(K=>1-Math.pow(1-q,K)),
+    winAvg:Array.from(winS,(v,k)=>v/Math.max(1,base.pc[k]*base.N[k])), lossAvg:Array.from(lossS,(v,k)=>lossN[k]?v/lossN[k]:NaN),
+    hold100:{v:ratio(gain,len)*100,ci:ci(holdB)}, bal:{v:ratio(spk,negDr),ci:ci(balB)}};
+}
+
+/* Detailed hunt for one rule, with stop-loss and a Monte-Carlo session. */
+function huntDetail(C,o){
+  const {P,sp,ev,s}=C, n=P.length, endOf=spikeEnds(sp,ev,n), dirT=(o.dir==='spike'?1:-1)*s;
+  const K=Math.max(1,o.K|0), stop=Math.max(0,+o.stop||0), cost=Math.max(0,+o.cost||0);
+  let total=0; for(let c=1;c<ev.length;c++) total+=ev[c]-endOf[c-1];
+  const stride=Math.max(1,Math.ceil(total*Math.min(K,600)/2.5e7));
+  const pnls=[], holds=[], cyc=[], whys=[0,0,0];
+  for(let c=1;c<ev.length;c++){
+    const a=endOf[c-1], e=ev[c];
+    for(let i=a;i<e;i+=stride){
+      const p0=P[i]; let j=i+1, pnl=NaN, why=-1;
+      for(;j<n && j-i<=K; j++){
+        if(sp[j] && !sp[j-1]){ if(o.dir==='spike'){ let z=j; while(z+1<n&&sp[z+1]) z++; pnl=dirT*(P[z]-p0); why=0; j=z; break; }
+          if(stop>0){ pnl=dirT*(P[j]-p0); why=1; break; } }
+        const cur=dirT*(P[j]-p0);
+        if(stop>0 && cur<=-stop){ pnl=cur; why=1; break; }
+        if(j-i>=K){ pnl=cur; why=2; break; }
+      }
+      if(!fin(pnl)) continue;
+      pnls.push(pnl-cost); holds.push(j-i); cyc.push(c-1); whys[why]++;
+    }
+  }
+  const m=pnls.length; if(m<20) return {insufficient:true};
+  const sorted=Float64Array.from(pnls); sorted.sort();
+  let sum=0,wins=0; for(const v of pnls){ sum+=v; if(v>0) wins++; }
+  const mean=sum/m;
+  // cycle bootstrap for the mean
+  const nc=ev.length-1, cs=new Float64Array(nc), cn=new Float64Array(nc); for(let k=0;k<m;k++){ cs[cyc[k]]+=pnls[k]; cn[cyc[k]]++; }
+  const R=rng(4242), B=400, mb=new Float64Array(B);
+  for(let b=0;b<B;b++){ let a=0,d=0; for(let c=0;c<nc;c++){ const r=Math.floor(R()*nc); a+=cs[r]; d+=cn[r]; } mb[b]=d?a/d:NaN; }
+  let mm=0; for(const v of mb) mm+=v; mm/=B; let sv=0; for(const v of mb) sv+=(v-mm)**2; const se=Math.sqrt(sv/(B-1));
+  mb.sort();
+  // histogram
+  const lo=quant(sorted,.005), hi=quant(sorted,.995), nb=40, bw=(hi-lo)/nb||1, hist=new Array(nb).fill(0);
+  for(const v of pnls) hist[Math.max(0,Math.min(nb-1,Math.floor((v-lo)/bw)))]++;
+  // Monte-Carlo session of N sequential trades drawn at random entry times
+  const N=Math.max(1,Math.min(2000,o.N|0||100)), runs=1000, pts=Math.min(N,100), fan={p5:[],p25:[],p50:[],p75:[],p95:[]}, paths=[];
+  const at=Array.from({length:pts+1},(_,k)=>Math.round(k*N/pts)), cols=Array.from({length:pts+1},()=>new Float64Array(runs));
+  const budget=+o.budget||0, ends=new Float64Array(runs), dds=new Float64Array(runs); let ruin=0, pos=0;
+  const R2=rng(777);
+  // each run first resamples whole cycles (so the fan also carries the uncertainty of the estimate itself), then draws trades from them
+  const cStart=new Int32Array(nc+1); for(let k=0;k<m;k++) cStart[cyc[k]+1]++; for(let c=0;c<nc;c++) cStart[c+1]+=cStart[c];
+  const pick=new Int32Array(nc), cum=new Float64Array(nc);
+  for(let r=0;r<runs;r++){ let eq=0, peak=0, dd=0, ruined=false, ai=1; const path=r<12?[0]:null;
+    let tot=0; for(let c=0;c<nc;c++){ const cc=Math.floor(R2()*nc); pick[c]=cc; tot+=cStart[cc+1]-cStart[cc]; cum[c]=tot; }
+    const draw=()=>{ const u=R2()*tot; let lo=0,hi=nc-1; while(lo<hi){ const md=(lo+hi)>>1; if(cum[md]>u) hi=md; else lo=md+1; } const cc=pick[lo], a=cStart[cc], b=cStart[cc+1]; return pnls[a+Math.floor(R2()*(b-a))]; };
+    for(let t=1;t<=N;t++){ eq+=draw(); if(eq>peak) peak=eq; if(peak-eq>dd) dd=peak-eq; if(budget>0 && !ruined && eq<=-budget) ruined=true;
+      while(ai<=pts && at[ai]===t){ cols[ai][r]=eq; if(path) path.push(eq); ai++; } }
+    ends[r]=eq; dds[r]=dd; if(ruined) ruin++; if(eq>0) pos++; if(path) paths.push(path); }
+  for(let k=0;k<=pts;k++){ const col=cols[k]; col.sort(); ['p5','p25','p50','p75','p95'].forEach((key,j)=>fan[key].push(quant(col,[.05,.25,.5,.75,.95][j]))); }
+  ends.sort(); dds.sort();
+  return {m,stride,mean,se,z:mean/se,ci:[quant(mb,.025),quant(mb,.975)],winRate:wins/m,median:quant(sorted,.5),p5:quant(sorted,.05),p95:quant(sorted,.95),worst:sorted[0],best:sorted[m-1],
+    avgHold:holds.reduce((a,b)=>a+b,0)/m,whys,hist:{lo,bw,counts:hist},
+    session:{N,at,fan,paths,pPos:pos/runs,pRuin:budget>0?ruin/runs:NaN,endMed:quant(ends,.5),end5:quant(ends,.05),end95:quant(ends,.95),ddMed:quant(dds,.5),dd95:quant(dds,.95)}};
+}
+
+/* Event study: does the price do anything unusual in the ticks right before (or after) a spike?
+   For each lag, the mean tick change and mean absolute deviation are compared with all normal ticks. */
+function eventStudy(d,sp,ev,endOf,mu,sig,n){
+  const L=60, A=40;
+  let ad=0,ad2=0,c=0; for(let i=1;i<n;i++) if(!sp[i]){ const v=Math.abs(d[i]-mu); ad+=v; ad2+=v*v; c++; }
+  const aMu=ad/c, aSd=Math.sqrt(Math.max(ad2/c-aMu*aMu,1e-30));
+  const row=(vals)=>{ const k=vals.length; if(k<5) return {k,m:NaN,z:NaN,vz:NaN}; let s=0,sa=0; for(const v of vals){ s+=v; sa+=Math.abs(v-mu); }
+    return {k,m:s/k,z:(s/k-mu)/(sig/Math.sqrt(k)),vz:(sa/k-aMu)/(aSd/Math.sqrt(k))}; };
+  const pre=[], post=[];
+  for(let lag=1;lag<=L;lag++){ const vals=[]; for(let k=0;k<ev.length;k++){ const i=ev[k]-lag; if(i<1) continue; const prevEnd=k?endOf[k-1]:-1; if(i<=prevEnd) continue; vals.push(d[i]); } pre.push(Object.assign({lag:-lag},row(vals))); }
+  for(let lag=1;lag<=A;lag++){ const vals=[]; for(let k=0;k<ev.length;k++){ const i=endOf[k]+lag; if(i>=n) continue; const nextStart=k+1<ev.length?ev[k+1]:n; if(i>=nextStart) continue; vals.push(d[i]); } post.push(Object.assign({lag},row(vals))); }
+  const all=pre.concat(post).filter(r=>fin(r.z)); let maxZ=0, maxV=0; all.forEach(r=>{ maxZ=Math.max(maxZ,Math.abs(r.z)); maxV=Math.max(maxV,Math.abs(r.vz)); });
+  const tests=all.length*2, pMin=Math.min(1,pNorm2(Math.max(maxZ,maxV))*tests);
+  const thr=(()=>{ let z=2; while(pNorm2(z)*tests>0.05 && z<6) z+=0.01; return z; })();
+  return {pre:pre.reverse(),post,maxZ,maxV,p:pMin,thr,tests};
+}
+
+/* Sequence tests on spike timing + popular trader myths. */
+function seqTests(P,T,sp,ev,endOf,iv,sizes,meanInt,n,dec){
+  const m=iv.length, q=1/meanInt, out={};
+  // 1. dispersion of spike counts in windows of ~4 mean intervals
+  { const W=Math.max(50,Math.round(meanInt*4)), first=ev[0], nw=Math.floor((n-first)/W);
+    if(nw>=5){ const cnt=new Float64Array(nw); for(const e of ev){ const w=Math.floor((e-first)/W); if(w<nw) cnt[w]++; }
+      let mc=0; for(const v of cnt) mc+=v; mc/=nw; let vc=0; for(const v of cnt) vc+=(v-mc)**2; vc/=(nw-1);
+      const D=vc/mc, chi=(nw-1)*D, pu=pChi2(chi,nw-1); out.disp={W,nw,D,p:Math.min(1,2*Math.min(pu,1-pu))}; } }
+  // 2. lag-1 autocorrelation of intervals
+  { const r=corr(iv.slice(0,-1),iv.slice(1)); out.ac={r,p:pNorm2(r*Math.sqrt(m-1)),m:m-1}; }
+  // 3. quick repeat
+  { const k0=Math.max(1,Math.round(meanInt*0.1)); let obs=0; for(const v of iv) if(v<=k0) obs++;
+    const pt=1-Math.pow(1-q,k0), ex=m*pt, z=(obs-ex)/Math.sqrt(m*pt*(1-pt)); out.quick={k0,obs,exp:ex,ratio:obs/ex,p:pNorm2(z)}; }
+  // 4. KS vs geometric
+  { const sv=Float64Array.from(iv); sv.sort(); let D=0; for(let j=0;j<m;j++){ const F=1-Math.pow(1-q,sv[j]); D=Math.max(D,(j+1)/m-F,F-j/m); } out.ks={D,p:pKS(D,m)}; }
+  // 5. spike size vs following gap
+  { const a=[],b=[]; for(let k=0;k<ev.length-1;k++){ a.push(sizes[k]); b.push(ev[k+1]-ev[k]); } const r=corr(a,b); out.size={r,p:pNorm2(r*Math.sqrt(a.length)),m:a.length}; }
+  // myth: second of the minute (6 buckets of 10 s)
+  { const tb=new Float64Array(6), sb=new Float64Array(6); for(let i=0;i<n;i++) if(!sp[i]) tb[Math.floor((((T[i]%60)+60)%60)/10)]++;
+    for(const e of ev) sb[Math.floor((((T[e]%60)+60)%60)/10)]++;
+    let tt=0; for(const v of tb) tt+=v; const ex=Array.from(tb,v=>v/tt*ev.length); out.sec=Object.assign(chi2Test(Array.from(sb),ex),{obs:Array.from(sb),exp:ex}); }
+  // myth: last digit of the price on the tick before the spike
+  { const f=Math.pow(10,dec||0), db=new Float64Array(10), sb=new Float64Array(10); const dig=v=>((Math.round(v*f)%10)+10)%10;
+    for(let i=0;i<n-1;i++) if(!sp[i] && !sp[i+1]) db[dig(P[i])]++;
+    for(const e of ev) if(e>0) sb[dig(P[e-1])]++;
+    let tt=0; for(const v of db) tt+=v; const ex=Array.from(db,v=>v/tt*ev.length); out.digit=Object.assign(chi2Test(Array.from(sb),ex),{obs:Array.from(sb),exp:ex}); }
+  // myth: hour of day
+  { const tb=new Float64Array(24), sb=new Float64Array(24); for(let i=0;i<n;i++) if(!sp[i]) tb[new Date(T[i]*1000).getUTCHours()]++;
+    for(const e of ev) sb[new Date(T[e]*1000).getUTCHours()]++;
+    let tt=0; for(const v of tb) tt+=v; const ex=Array.from(tb,v=>v/tt*ev.length);
+    const o2=[],e2=[]; for(let h=0;h<24;h++) if(ex[h]>=5){ o2.push(sb[h]); e2.push(ex[h]); }
+    out.hour=o2.length>=2?chi2Test(o2,e2):{chi:NaN,df:0,p:NaN}; }
+  return out;
+}
+
 /* ---------- full analysis ---------- */
 function analyze(P,T,o){
   const n=P.length, s=o.s, N=o.N, H=o.H;
@@ -234,6 +398,12 @@ function analyze(P,T,o){
     driftPerTick:D.mu, driftPerInterval:D.mu*meanInt, sizes:absSizes,
     balance:(absSizes.reduce((a,b)=>a+b,0)/absSizes.length)/Math.abs(D.mu*meanInt)};
   // hour of day (UTC)
+  const endOf=spikeEnds(sp,ev,n);
+  let hunt=null, event=null, seq=null;
+  try{ hunt=huntGrid(P,ev,endOf,s,meanInt); }catch(e){}
+  try{ event=eventStudy(d,sp,ev,endOf,D.mu,D.sig,n); }catch(e){}
+  try{ seq=seqTests(P,T,sp,ev,endOf,intervals,absSizes,meanInt,n,o.dec); seq.hazard={ratio:hz.ratio,z:hz.z,p:pNorm2(hz.z)}; if(test) seq.model={auc:test.auc,z:test.aucZ,p:pNorm2(test.aucZ)}; if(event) seq.pre={maxZ:Math.max(event.maxZ,event.maxV),p:event.p}; }catch(e){}
+  const span=T[n-1]-T[0], tickRate=span>0?(n-1)/span:1;
   const hours=Array.from({length:24},(_,h)=>({h,ticks:0,spikes:0}));
   for(let i=0;i<n;i++){ if(sp[i]) continue; hours[new Date(T[i]*1000).getUTCHours()].ticks++; }
   ev.forEach(e=>hours[new Date(T[e]*1000).getUTCHours()].spikes++);
@@ -243,6 +413,7 @@ function analyze(P,T,o){
   return Object.assign(base,{avgHaz,baseRate,bins,fingerprint,hazard:hz,intervals:Int32Array.from(intervals),
     interval:{mean:meanInt,sd,cv:sd/meanInt,median:quant(sv,.5),p90:quant(sv,.9),sorted:Array.from(sv)},surv,
     test,model,hot,prob,econ,hours,logs,cur,curProb:prob?prob[li]:NaN,curContrib:model?contributions(model,F,li):null,
+    hunt,event,seq,tickRate,spikesPerHour:3600*tickRate/meanInt,tStart:T[0],tEnd:T[n-1],
     _cache:{P,T,sp,F,ev,y,probTrain,p90Train,prob,p90,split,intervals,s}});
 }
 
@@ -316,7 +487,7 @@ function backtest(C,o){
     curve:Array.from(strat.curve),band,randTotals:Array.from(tsorted),pctRank:below/runs,randMedian:quant(tsorted,.5),tssThr};
 }
 
-return {FEATS,quant,median,wilson,detect,features,analyze,tailState,backtest,binOf};
+return {FEATS,HUNT_KS,quant,median,wilson,detect,features,analyze,tailState,backtest,huntDetail,binOf,pNorm2,pChi2,pKS};
 }
 
 /* Worker entry: keeps the last analysis cache per symbol so backtests need no re-transfer. */
@@ -333,6 +504,9 @@ function BCWorkerMain(){
       } else if(type==='backtest'){
         const C=cache[payload.key]; if(!C) throw new Error('no-cache');
         self.postMessage({id,ok:true,result:E.backtest(C,payload.opts)});
+      } else if(type==='hunt'){
+        const C=cache[payload.key]; if(!C) throw new Error('no-cache');
+        self.postMessage({id,ok:true,result:E.huntDetail(C,payload.opts)});
       }
     }catch(err){ self.postMessage({id,ok:false,error:String(err&&err.message||err)}); }
   };

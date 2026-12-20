@@ -2,11 +2,13 @@
   <div class="top-in">
     <div class="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M16 16 L27 9" stroke="var(--zone)" stroke-width="2.5" stroke-linecap="round"/><path d="M5 21 h5 l2 -9 l3 14 l2 -5 h10" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"/></svg>
-      <h1>رادار الانفجار<small>Boom &amp; Crash · بيانات Deriv تك بتك</small></h1>
+      <h1>رادار الانفجار<small>Boom &amp; Crash · 20 مؤشراً من Deriv تك بتك</small></h1>
     </div>
     <nav class="tabs" aria-label="الأقسام">
-      <a href="#scanner" data-view="scanner">الماسح</a>
+      <a href="#board" data-view="board">لوحة الصيد</a>
       <a href="#analysis" data-view="analysis">التحليل</a>
+      <a href="#hunt" data-view="hunt">مخطط الصيد</a>
+      <a href="#patterns" data-view="patterns">صائد الأنماط</a>
       <a href="#lab" data-view="lab">المختبر</a>
     </nav>
     <div class="top-actions">
@@ -29,14 +31,54 @@
     <button type="button" class="btn zone" id="retry">إعادة الاتصال</button>
   </div>
 
-  <!-- ===================== SCANNER ===================== -->
-  <section class="view" id="view-scanner">
-    <div class="view-head">
-      <div class="section-title"><h2>ماسح المؤشرات</h2><p>كل مؤشرات Boom و Crash في وقت واحد. البطاقة تُبرز المؤشر الذي دخل منطقة ساخنة، وتعرض كم مرّ منذ آخر انفجار مقارنة بالفواصل السابقة. اضغط أي بطاقة لفتح تحليله الكامل.</p></div>
-      <div class="ctl"><label for="scanSort">ترتيب البطاقات</label>
-        <select id="scanSort"><option value="prob">الأعلى احتمالاً حسب النموذج</option><option value="tss">الأطول انتظاراً (نسبة للفواصل)</option><option value="name">الاسم</option></select></div>
+  <!-- ===================== BOARD ===================== -->
+  <section class="view" id="view-board">
+    <div class="strip" id="strip" aria-label="ملخص كل المؤشرات">
+      <div><span class="lab">المؤشرات المباشرة</span><span class="val" id="sLive">—</span><span class="sub" id="sLiveSub">&nbsp;</span></div>
+      <div><span class="lab">انفجارات آخر 60 دقيقة (كل المؤشرات)</span><span class="val" id="sHour">—</span><span class="sub" id="sHourSub">&nbsp;</span></div>
+      <div><span class="lab">الأطول انتظاراً نسبةً لتاريخه</span><span class="val" id="sWait">—</span><span class="sub" id="sWaitSub">&nbsp;</span></div>
+      <div><span class="lab" id="sBestLab">أعلى قيمة صيد متوقعة</span><span class="val" id="sBest">—</span><span class="sub" id="sBestSub">&nbsp;</span></div>
+      <div><span class="lab">مؤشرات تُظهر «ذاكرة» بعد التصحيح</span><span class="val" id="sMem">—</span><span class="sub" id="sMemSub">&nbsp;</span></div>
+      <div><span class="lab">حجم العينة المحللة</span><span class="val" id="sData">—</span><span class="sub" id="sDataSub">&nbsp;</span></div>
     </div>
-    <div class="scan-grid" id="scanGrid"></div>
+    <div class="bar" role="toolbar" aria-label="تصفية اللوحة">
+      <div class="chips" id="kindChips"><button type="button" data-k="all" aria-pressed="true">الكل<span class="cnt" id="cAll"></span></button><button type="button" data-k="boom" aria-pressed="false">Boom<span class="cnt" id="cBoom"></span></button><button type="button" data-k="crash" aria-pressed="false">Crash<span class="cnt" id="cCrash"></span></button></div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="chips" id="flagChips"><button type="button" data-f="long" aria-pressed="false">انتظار ≥ 90%</button><button type="button" data-f="edge" aria-pressed="false">ميزة مؤكدة</button><button type="button" data-f="hot" aria-pressed="false">منطقة ساخنة</button></div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="slider"><label for="kSlider">أفق الصيد K</label><input type="range" id="kSlider" min="0" max="20" step="1"><output id="kOut" for="kSlider"></output></div>
+      <label class="inline">تكلفة الصفقة<input type="number" id="costIn" min="0" step="0.05" value="0"> نقطة</label>
+      <span class="hint" id="boardHint">اضغط أي صف لفتح تحليله · اضغط رأس العمود للترتيب</span>
+    </div>
+    <div class="tape" aria-label="شريط الانفجارات الحي">
+      <div class="tape-h"><span class="live-dot" aria-hidden="true"></span><h3>آخر الانفجارات</h3><span class="muted small num" id="tapeCount"></span></div>
+      <ol id="tape"><li class="muted" style="cursor:default">بانتظار أول تحليل…</li></ol>
+    </div>
+    <div class="board-grid">
+      <div class="board-wrap">
+        <table class="board" id="boardTable">
+          <thead><tr>
+            <th data-sort="name">المؤشر</th>
+            <th data-sort="price">السعر</th>
+            <th>آخر 300 تك</th>
+            <th data-sort="tss">منذ آخر انفجار<small>تك · مئين الانتظار</small></th>
+            <th data-sort="pk" id="thPk">احتمال خلال K<small>مقاس من التاريخ</small></th>
+            <th data-sort="rate">انفجار / ساعة</th>
+            <th data-sort="avg">متوسط الفاصل<small>فعلي · معلن</small></th>
+            <th data-sort="size">وسيط الحجم<small>نقطة</small></th>
+            <th data-sort="bleed">نزف الانتظار<small>نقطة / 100 تك</small></th>
+            <th data-sort="bal">التوازن<small>الانفجار ÷ النزف</small></th>
+            <th data-sort="ev" id="thEv">قيمة الصيد عند K<small>نقطة / صفقة · 95%</small></th>
+            <th data-sort="mem">الذاكرة<small>هل يقرّب الانتظار؟</small></th>
+            <th data-sort="zone">منطقة النموذج</th>
+            <th data-sort="n">العينة<small>انفجارات · تكات</small></th>
+            <th data-sort="last">آخر انفجار</th>
+          </tr></thead>
+          <tbody id="boardBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="muted small" style="max-width:110ch"><b style="color:var(--ink)">كيف تُقرأ اللوحة:</b> «احتمال خلال K» هو نسبة الانفجار المقاسة فعلاً لكل تك، مرفوعة لأفق K. «قيمة الصيد» هي متوسط ربح صفقة في اتجاه الانفجار تُفتح في أي لحظة وتُغلق عند الانفجار أو بعد K تك، محسوبة على كل تك في التاريخ، مع نطاق ثقة 95% بإعادة المعاينة. الأخضر أو الأحمر فقط لما يصمد بعد تصحيح المقارنة بين 20 مؤشراً (|z| ≥ 3.02)؛ فاختيار أفضل مؤشر من 20 يصنع «ميزة» بالصدفة حتى لو كان نطاق 95% فوق الصفر. «الذاكرة» تختبر هل يرتفع الخطر بعد انتظار طويل.</p>
   </section>
 
   <!-- ===================== ANALYSIS ===================== -->
@@ -97,6 +139,18 @@
       </section>
     </div>
 
+    <div class="section-title"><h2>دراسة الحدث: ماذا يفعل السعر قبل الانفجار وبعده؟</h2><p>لكل انفجار نأخذ التكات الستين التي سبقته والأربعين التي تلته، ونقارن متوسط حركة كل تك (وحجمها) بالتك العادي. أي «منطقة ما قبل الانفجار» حقيقية ستظهر هنا كخروج واضح عن النطاق الرمادي.</p></div>
+    <section class="card">
+      <div class="card-head"><h3>انحراف حركة التك عن المعتاد حسب البعد عن الانفجار (z)</h3><div class="seg" role="group" aria-label="المقياس" id="evSeg"><button type="button" data-m="z" aria-pressed="true">اتجاه الحركة</button><button type="button" data-m="vz" aria-pressed="false">حجم الحركة</button></div></div>
+      <div class="figure scroll" dir="ltr" id="eventFig"></div>
+      <div class="legend"><span><i class="sw" style="background:color-mix(in srgb,var(--muted) 25%,transparent)"></i>نطاق الصدفة بعد تصحيح تعدد المقارنات</span><span><i class="sw" style="background:var(--ink-2)"></i>قبل الانفجار</span><span><i class="sw" style="background:var(--zone)"></i>بعد الانفجار</span></div>
+      <div class="verdict" id="eventVerdict"></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>اختبارات توقيت الانفجارات</h3><p>كل سطر فرضية شائعة بين المتداولين مع قيمة p. القيمة الأصغر من 0.05 وحدها لا تكفي: مع عشرات الاختبارات يظهر بعضها «دالاً» بالصدفة. التصحيح الجماعي عبر كل المؤشرات في «صائد الأنماط».</p></div>
+      <div class="tbl-wrap"><table id="seqTable"><thead><tr><th>الفرضية</th><th>المقاس</th><th>المتوقع لو كان عشوائياً</th><th>p</th><th>الحكم</th></tr></thead><tbody></tbody></table></div>
+    </section>
+
     <div class="section-title"><h2>ماذا يسبق الانفجار؟</h2><p>ستة مؤشرات تُقاس عند كل تك، ثم يُقارن ما كانت عليه قبل الانفجار مباشرة بما تكون عليه عادة.</p></div>
     <div class="grid2 wide-start">
       <section class="card">
@@ -137,6 +191,62 @@
     </section>
   </section>
 
+  <!-- ===================== HUNT ===================== -->
+  <section class="view" id="view-hunt" hidden>
+    <div class="section-title"><h2>مخطط الصيد</h2><p>صمّم خطة الصيد ثم احسب نتيجتها على كل لحظة دخول ممكنة في التاريخ: افتح صفقة في اتجاه الانفجار، وانتظر حتى K تك، واخرج عند الانفجار أو عند انتهاء المدة أو عند وقف الخسارة. بعدها محاكاة مونت كارلو لجلسة كاملة من الصفقات، مع حساب احتمال خسارة الميزانية.</p></div>
+    <section class="card">
+      <div class="lab-form">
+        <div class="ctl"><label for="huntSym">المؤشر</label><select id="huntSym"></select></div>
+        <div class="ctl"><label for="huntDir">اتجاه الصفقة</label><select id="huntDir"><option value="spike">مع الانفجار (صيد)</option><option value="drift">مع الانحدار (ضد الانفجار)</option></select></div>
+        <div class="ctl"><label for="huntK">أقصى انتظار K (تك)</label><select id="huntK"></select></div>
+        <div class="ctl"><label for="huntStop">وقف الخسارة (نقاط، 0 = بدون)</label><input id="huntStop" type="number" min="0" step="0.5" value="0"></div>
+        <div class="ctl"><label for="huntCost">تكلفة كل صفقة (نقاط)</label><input id="huntCost" type="number" min="0" step="0.05" value="0"></div>
+        <div class="ctl"><label for="huntPV">قيمة النقطة ($)</label><input id="huntPV" type="number" min="0" step="0.1" value="1"></div>
+        <div class="ctl"><label for="huntN">صفقات الجلسة</label><input id="huntN" type="number" min="1" max="2000" value="50"></div>
+        <div class="ctl"><label for="huntBudget">الميزانية (نقاط)</label><input id="huntBudget" type="number" min="0" step="1" value="50"></div>
+        <button type="button" class="btn primary" id="huntRun">احسب الخطة</button>
+      </div>
+      <div class="progress" id="huntProg" hidden><i></i></div>
+    </section>
+    <div id="huntOut" class="view"><p class="empty" id="huntEmpty">اختر الإعدادات ثم «احسب الخطة».</p></div>
+    <div class="grid2 wide-start">
+      <section class="card">
+        <div class="card-head"><h3>القيمة المتوقعة للصفقة حسب أقصى انتظار K</h3><p id="evkSub"></p></div>
+        <div class="figure scroll" dir="ltr" id="evkFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>القيمة المتوقعة بعد التكلفة</span><span><i class="sw" style="background:color-mix(in srgb,var(--zone) 20%,transparent)"></i>نطاق الثقة 95%</span><span><i class="sw dash"></i>التعادل</span></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h3>احتمال اصطياد الانفجار خلال K</h3><p>الفعلي من التاريخ مقابل نموذج بلا ذاكرة</p></div>
+        <div class="figure scroll" dir="ltr" id="pcFig"></div>
+        <div class="legend"><span><i class="sw line" style="background:var(--ink-2)"></i>فعلي</span><span><i class="sw dash" style="border-color:var(--zone)"></i>بلا ذاكرة 1−(1−1/μ)^K</span></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="card-head"><h3>مقارنة كل المؤشرات عند نفس الأفق</h3><p id="cmpSub"></p></div>
+      <div class="tbl-wrap"><table id="cmpTable"><thead><tr><th>المؤشر</th><th>احتمال الاصطياد</th><th>متوسط الربح عند الاصطياد</th><th>متوسط الخسارة دونه</th><th>القيمة المتوقعة / صفقة</th><th>نطاق 95%</th><th>الحكم</th></tr></thead><tbody></tbody></table></div>
+    </section>
+  </section>
+
+  <!-- ===================== PATTERNS ===================== -->
+  <section class="view" id="view-patterns" hidden>
+    <div class="section-title"><h2>صائد الأنماط</h2><p>يختبر أشهر «الأنماط» المتداولة لصيد الانفجار على كل المؤشرات معاً، ثم يصحّح لتعدد الاختبارات (Benjamini-Hochberg عند 5%). النمط الحقيقي يصمد بعد التصحيح؛ الصدفة لا تصمد.</p></div>
+    <div class="strip" id="patStrip" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      <div><span class="lab">عدد الاختبارات</span><span class="val" id="pTests">—</span><span class="sub" id="pTestsSub">&nbsp;</span></div>
+      <div><span class="lab">المتوقع «دالاً» بالصدفة عند 5%</span><span class="val" id="pExp">—</span><span class="sub">قبل أي تصحيح</span></div>
+      <div><span class="lab">الدال قبل التصحيح (p &lt; 0.05)</span><span class="val" id="pRaw">—</span><span class="sub" id="pRawSub">&nbsp;</span></div>
+      <div><span class="lab">الصامد بعد التصحيح</span><span class="val" id="pBH">—</span><span class="sub" id="pBHSub">&nbsp;</span></div>
+    </div>
+    <section class="card">
+      <div class="card-head"><h3>خريطة الدلالة: كل فرضية × كل مؤشر</h3><p>الخلية الأغمق = قيمة p أصغر. الإطار البرتقالي = يصمد بعد التصحيح. مرّر المؤشر فوق أي خلية للتفاصيل.</p></div>
+      <div class="scale" id="heatScale"></div>
+      <div class="tbl-wrap" id="heatWrap"></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h3>هل تنفجر المؤشرات معاً؟</h3><p>هل يتزامن انفجار مؤشر مع انفجار مؤشر آخر في نفس الثانية أكثر مما تتوقعه الصدفة؟</p></div>
+      <div class="verdict" id="syncVerdict"></div>
+    </section>
+  </section>
+
   <!-- ===================== LAB ===================== -->
   <section class="view" id="view-lab" hidden>
     <div class="section-title"><h2>مختبر الاستراتيجيات</h2><p>جرّب قاعدة دخول على تاريخ المؤشر، ثم قارن نتيجتها بـ 200 محاولة دخول عشوائية بنفس عدد الصفقات ونفس قواعد الخروج. إذا لم تتفوق القاعدة على معظم المحاولات العشوائية، فنتيجتها حظ وليست ميزة.</p></div>
@@ -163,6 +273,7 @@
 
   <section class="card notes" aria-label="منهجية">
     <h2 style="color:var(--ink)">كيف تقرأ هذا التحليل</h2>
+    <p><strong>لوحة الصيد</strong> تحسب لكل مؤشر من تاريخه الفعلي: كم مرة ينفجر، كم ينزف السعر أثناء الانتظار، وما متوسط نتيجة الصفقة التي تنتظر الانفجار. هذه الأرقام تحدد أي مؤشر «أرخص» للصيد، لا متى سيحدث الانفجار.</p>
     <p><strong>المناطق الزرقاء</strong> هي التكات التي سبقت كل انفجار حدث فعلاً. <strong>المناطق البرتقالية</strong> هي الأوقات التي رفع فيها النموذج (انحدار لوجستي على ستة مؤشرات) احتمال الانفجار إلى أعلى 10% من قيمه.</p>
     <p>مؤشرات Boom و Crash تولّدها Deriv بخوارزمية عشوائية بمتوسط معلن (انفجار كل N تك تقريباً). في عملية كهذه يكون احتمال الانفجار في كل تك ثابتاً ولا يزيده طول الانتظار. الموقع لا يفترض ذلك: يقيسه من البيانات، ويختبر كل ادعاء على بيانات لم يتعلّم منها، ويعرض النتيجة كما هي حتى لو كانت «لا ميزة».</p>
     <p>اختبارات الدلالة مبنية على عدد الانفجارات الفعلية في التك التالي، لأن نوافذ «خلال 20 تك» المتداخلة تضخّم الثقة زيفاً. قيمة z بين −2 و +2 تعني أن الفرق يمكن تفسيره بالصدفة.</p>
@@ -175,10 +286,10 @@
   <div class="drawer-h"><h2>التنبيهات والإعدادات</h2><button type="button" class="btn" id="closeDrawer">إغلاق</button></div>
   <fieldset>
     <legend>متى أنبّهك</legend>
-    <label class="check"><input type="checkbox" id="alHot" checked> دخول أي مؤشر في المنطقة الساخنة</label>
+    <label class="check"><input type="checkbox" id="alHot"> دخول المنطقة الساخنة للنموذج</label>
     <label class="check"><input type="checkbox" id="alSpike" checked> حدوث انفجار</label>
     <label class="check"><input type="checkbox" id="alTss"> تجاوز الانتظار <input type="number" id="alTssPct" min="50" max="99" value="90" style="width:64px"> % من الفواصل</label>
-    <label class="check"><input type="checkbox" id="alOnlyCur"> المؤشر المفتوح في «التحليل» فقط</label>
+    <label class="check"><input type="checkbox" id="alOnlyCur" checked> المؤشر المفتوح في «التحليل» فقط</label>
   </fieldset>
   <fieldset>
     <legend>كيف أنبّهك</legend>
