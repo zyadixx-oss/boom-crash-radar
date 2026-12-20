@@ -2,7 +2,7 @@
 'use strict';
 const E = BCEngine();
 const APP_ID = 1089;
-const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N'];
+const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','BOOM200','BOOM150N','BOOM100','BOOM99','BOOM50','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N','CRASH200','CRASH150N','CRASH100','CRASH99','CRASH50'];
 const SCAN_DEPTH = 10000;
 const SANDBOXED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
 const $ = id => document.getElementById(id);
@@ -227,9 +227,11 @@ async function fetchHistory(sym,count,end,onProg){
       catch(e){ if(e&&/RateLimit/i.test(e.code||'') && tries++<4){ await sleep(1500*tries); continue; } throw e; } }
     const h=r.history||{}, pr=h.prices||[], tm=h.times||[]; if(r.pip_size!=null) pip=r.pip_size;
     if(!pr.length) break;
-    P=pr.concat(P); T=tm.concat(T); remaining-=pr.length; end=tm[0]-1;
+    // the public API caps each reply (2,000 ticks today), so keep paging backwards until we have enough
+    const take=Math.min(pr.length,remaining), a=pr.length-take;
+    P=pr.slice(a).concat(P); T=tm.slice(a).concat(T); remaining-=take;
     onProg&&onProg(P.length);
-    if(pr.length<cnt) break;
+    const next=tm[0]-1; if(end!=='latest' && next>=end) break; end=next;
   }
   return {P:P.map(Number),T:T.map(Number),pip};
 }
@@ -562,7 +564,8 @@ function renderFingerprint(st){
     const m=FEAT_META[k], fp=A.fingerprint[k], b=A.bins[k]; let best='—', risk='—';
     if(b){ let j=0; for(let q=1;q<5;q++) if(b.rel[q]>b.rel[j]) j=q; best=`${fmt(b.lo[j],m.d)} → ${fmt(b.hi[j],m.d)}`; const sig=b.ci3[j][0]>1;
       risk=`<span class="tag ${sig?'hi':'lo'}" title="نطاق الثقة ${b.ci[j][0].toFixed(2)}–${b.ci[j][1].toFixed(2)}">×${b.rel[j].toFixed(2)}${sig?'':' ~'}</span>`; }
-    return `<tr><td>${esc(m.name(st.sym))}</td><td class="n">${fmt(fp.pre,m.d)}</td><td class="n">${fmt(fp.all,m.d)}</td><td class="n">${best}</td><td>${risk}</td></tr>`;
+    const flat=b && b.edges[0]===b.edges[3];
+    return `<tr><td>${esc(m.name(st.sym))}${flat?'<br><span class="muted small">ثابت تقريباً في هذا المؤشر، فلا يحمل معلومة</span>':''}</td><td class="n">${fmt(fp.pre,m.d)}</td><td class="n">${fmt(fp.all,m.d)}</td><td class="n">${best}</td><td>${risk}</td></tr>`;
   }).join('')+`<tr><td colspan="5" class="muted small">العلامة ~ تعني أن الفرق لا يصمد بعد تصحيح تعدد المقارنات (نطاق 99.7%)، أي لا يختلف عن الصدفة.</td></tr>`;
 }
 function renderTest(st){
