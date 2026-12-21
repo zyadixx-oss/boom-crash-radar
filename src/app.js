@@ -38,7 +38,7 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 /* ---------------- state ---------------- */
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
-  kIdx:HUNT_KS.indexOf(100), cost:0, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
+  kIdx:HUNT_KS.indexOf(100), cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
   alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
@@ -46,7 +46,7 @@ function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,ve
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -345,6 +345,7 @@ async function liveBoot(list){
   for(const sym of order){ if(!Live.ws||Live.closing||S.mode!=='live') return; await ensureDepth(sym); }
   persistAll();
 }
+setInterval(()=>{ if(S.mode==='live') Costs.load(); },15000);
 async function liveLoad(sym){
   const st=stores.get(sym); st.buffer=[]; st.loaded=false; st.ready=false;
   const stored=await loadStored(sym);
@@ -485,7 +486,7 @@ function renderRow(sym){
     const s=A&&!A.insufficient?L.state:'none';
     f.zone.innerHTML=s==='hot'?`<span class="tagp hot" title="أعلى 10% من احتمال النموذج">ساخنة ${pct(L.probPct,0)}</span>`:s==='watch'?`<span class="tagp watch">مراقبة ${pct(L.probPct,0)}</span>`:s==='normal'?`<span class="tagp">عادية ${pct(L.probPct,0)}</span>`:'—';
   }
-  const key=`${st.aId||0}|${S.kIdx}|${S.cost}|${patVer}`;
+  const key=`${st.aId||0}|${S.kIdx}|${costOf(sym).toFixed(3)}|${Costs.none(sym)}|${patVer}`;
   if(R.statsKey!==key){ R.statsKey=key; renderRowStats(st,R); }
   drawSpark(f.spark,st);
 }
@@ -498,16 +499,16 @@ function renderRowStats(st,R){
   f.pk.title=`نسبة الانفجار لكل تك ${pct(q,2)} (مقاسة من ${A.ev.length} انفجار). لا تتغير مع طول الانتظار في مؤشر بلا ذاكرة.`;
   f.rate.textContent=fmt(A.spikesPerHour,1);
   f.avg.innerHTML=`${fmtInt(mean)} <span class="muted">· ${fmtInt(nominal(sym))}</span>`;
-  f.size.textContent=fmt(A.econ.spikeMed,2);
+  { const rc=Costs.pts(sym); f.size.innerHTML=`${fmt(A.econ.spikeMed,2)}<span class="ci">${fin(rc)?fmt(rc,2):Costs.none(sym)?'بلا عقد':'—'}</span>`; f.size.title=fin(rc)?`عمولة عقد Multipliers الحقيقية ${fmt(rc,3)} نقطة للصفقة، أي ${pct(rc/A.econ.spikeMed,0)} من وسيط الانفجار`:Costs.none(sym)?'لا تتيح Deriv عقد Multipliers على هذا المؤشر، فتُستخدم التكلفة اليدوية':'العمولة لم تُجلب بعد'; }
   f.bleed.textContent=fmt(Math.abs(A.mu)*100,2);
   const h=A.hunt;
   if(h){ const b=h.bal, cls=b.ci[0]>1?'pos':b.ci[1]<1?'neg':'';
     f.bal.innerHTML=`<span class="${cls}">×${fmt(b.v,2)}</span><span class="ci">${fmt(b.ci[0],2)}–${fmt(b.ci[1],2)}</span>`;
     f.bal.title='مجموع الانفجارات ÷ مجموع النزف بين الانفجارات. ×1 = متعادل على المدى الطويل.';
   } else f.bal.textContent='—';
-  const x=huntAt(A,K,S.cost);
+  const cst=costOf(sym), x=huntAt(A,K,cst);
   if(x){ f.ev.innerHTML=`<span class="${edgeCls(x)}">${signed(x.ev,2)}</span><span class="ci">${signed(x.lo,2)} … ${signed(x.hi,2)}</span>`;
-    f.ev.title=`احتمال اصطياد الانفجار خلال ${fmtInt(K)} تك: ${pct(x.pc,1)} (النظري ${pct(x.pt,1)}). ربح الاصطياد ${signed(x.win,2)} · خسارة الانتظار دونه ${signed(x.loss,2)}.`; }
+    f.ev.title=`احتمال اصطياد الانفجار خلال ${fmtInt(K)} تك: ${pct(x.pc,1)} (النظري ${pct(x.pt,1)}). ربح الاصطياد ${signed(x.win,2)} · خسارة الانتظار دونه ${signed(x.loss,2)}. التكلفة المحسوبة ${fmt(cst,2)}.`; }
   else { f.ev.innerHTML='<span class="muted">—</span>'; f.ev.title='الأفق أطول من 3 أضعاف متوسط الفاصل لهذا المؤشر'; }
   const m=memState(sym);
   f.mem.innerHTML=m?`<span class="tagp ${m.cls}" title="خطر الانتظار الطويل ÷ القصير ×${fmt(m.ratio,2)} · p=${fmtP(m.p)} · بعد التصحيح q=${fmtP(m.q)}">${m.txt}</span>`:'<span class="tagp">—</span>';
@@ -532,7 +533,7 @@ const SORTS={
   name:st=>S.symbols.indexOf(st.sym), price:st=>st.P[st.P.length-1], tss:st=>st.live&&st.live.tssPct,
   pk:st=>st.A&&st.A.interval&&1/st.A.interval.mean, rate:st=>st.A&&st.A.spikesPerHour, avg:st=>st.A&&st.A.interval&&st.A.interval.mean/nominal(st.sym),
   size:st=>st.A&&st.A.econ&&st.A.econ.spikeMed, bleed:st=>st.A&&Math.abs(st.A.mu), bal:st=>st.A&&st.A.hunt&&st.A.hunt.bal.v,
-  ev:st=>{ const x=huntAt(st.A,kNow(),S.cost); return x&&x.ev; }, mem:st=>{ const m=memState(st.sym); return m&&-Math.log10(m.p); },
+  ev:st=>{ const x=huntAt(st.A,kNow(),costOf(st.sym)); return x&&x.ev; }, mem:st=>{ const m=memState(st.sym); return m&&-Math.log10(m.p); },
   zone:st=>st.live&&st.live.probPct, n:st=>st.A&&st.A.ev&&st.A.ev.length, last:st=>st.live&&st.live.tss
 };
 function sortBoard(){
@@ -551,7 +552,7 @@ function rowVisible(sym){
   const st=stores.get(sym); if(S.kind==='boom'&&!isBoom(sym)) return false; if(S.kind==='crash'&&isBoom(sym)) return false;
   const L=st&&st.live, A=st&&st.A;
   if(S.flags.long && !(L&&L.tssPct>=0.9)) return false;
-  if(S.flags.edge){ const x=huntAt(A,kNow(),S.cost); if(!(x&&x.conf&&x.z>0)) return false; }
+  if(S.flags.edge){ const x=huntAt(A,kNow(),costOf(sym)); if(!(x&&x.conf&&x.z>0)) return false; }
   if(S.flags.hot && !(L&&L.state==='hot')) return false;
   return true;
 }
@@ -573,7 +574,7 @@ function renderStrip(){
   $('sHour').textContent=fmtInt(hr); $('sHourSub').textContent=an.length?`المتوقع من المعدلات ${fmtInt(expH)}`:' ';
   let w=null; for(const st of an){ const L=st.live; if(L&&fin(L.tssPct)&&(!w||L.tssPct>w.live.tssPct)) w=st; }
   if(w){ $('sWait').textContent=`${prettySym(w.sym)} · ${pct(w.live.tssPct,0)}`; $('sWaitSub').textContent=`${fmtInt(w.live.tss)} تك · احتمال التك التالي ما زال ${pct(1/w.A.interval.mean,2)}`; }
-  let b=null, bx=null; for(const st of an){ const x=huntAt(st.A,kNow(),S.cost); if(x&&(!bx||x.ev>bx.ev)){ b=st; bx=x; } }
+  let b=null, bx=null; const tradable=S.realCost&&Costs.known()>0; for(const st of an){ if(tradable&&!fin(Costs.pts(st.sym))) continue; const x=huntAt(st.A,kNow(),costOf(st.sym)); if(x&&(!bx||x.ev>bx.ev)){ b=st; bx=x; } }
   if(b){ $('sBest').innerHTML=`${esc(prettySym(b.sym))} · <span class="${edgeCls(bx)}">${signed(bx.ev,2)}</span>`; $('sBestSub').textContent=bx.conf&&bx.z>0?`مؤكدة بعد تصحيح 20 مؤشراً · z ${fmt(bx.z,1)}`:`غير مؤكدة · z ${fmt(bx.z,1)} أقل من ${Z_CONF} المطلوبة لأفضل 20`; }
   const mems=an.map(st=>memState(st.sym)).filter(Boolean);
   $('sMem').textContent=`${mems.filter(m=>m.q<0.05).length} / ${mems.length}`; $('sMemSub').textContent=`ضعيفة قبل التصحيح: ${mems.filter(m=>m.p<0.05&&m.q>=0.05).length}`;
@@ -595,7 +596,7 @@ function buildSelects(){
   ['symSel','labSym','huntSym','jSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
 }
 function setSymbol(sym){
-  if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym'].forEach(id=>$(id).value=sym);
+  if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym'].forEach(id=>$(id).value=sym); fillCosts();
   $('huntOut').querySelectorAll('[data-hunt]').forEach(n=>n.remove()); $('huntEmpty').hidden=false; dirty.hunt=true;
   $('labOut').querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=false;
   if(S.view!=='board') ensureDepth(sym);
@@ -1017,8 +1018,8 @@ function renderHuntGrid(){
 }
 function renderCmp(o){
   o=o||huntOpts();
-  $('cmpSub').textContent=`أقصى انتظار ${fmtInt(o.K)} تك · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · تكلفة ${o.cost} نقطة. مرتبة حسب القيمة المتوقعة.`;
-  const rows=S.symbols.map(sym=>{ const A=stores.get(sym).A; return {sym,x:A&&!A.insufficient?huntAt(A,o.K,o.cost,o.dir):null}; });
+  $('cmpSub').textContent=`أقصى انتظار ${fmtInt(o.K)} تك · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${S.realCost&&Costs.known()?'بعد عمولة Deriv الحقيقية لكل مؤشر':`تكلفة ${o.cost} نقطة`}. مرتبة حسب القيمة المتوقعة.`;
+  const rows=S.symbols.map(sym=>{ const A=stores.get(sym).A; return {sym,x:A&&!A.insufficient?huntAt(A,o.K,S.realCost&&fin(Costs.pts(sym))?Costs.pts(sym):o.cost,o.dir):null}; });
   rows.sort((a,b)=>(b.x?b.x.ev:-Infinity)-(a.x?a.x.ev:-Infinity));
   $('cmpTable').tBodies[0].innerHTML=rows.map(({sym,x})=>`<tr data-sym="${esc(sym)}" style="cursor:pointer"><td>${esc(prettySym(sym))}</td>${x?`<td class="n">${pct(x.pc,1)}</td><td class="n">${signed(x.win,2)}</td><td class="n">${signed(x.loss,2)}</td><td class="n ${edgeCls(x)}">${signed(x.ev,3)}</td><td class="n">${signed(x.lo,2)} … ${signed(x.hi,2)}</td><td>${edgeTag(x)}</td>`:'<td colspan="6" class="muted">لا بيانات كافية أو الأفق أطول من 3× متوسط الفاصل</td>'}</tr>`).join('');
 }
@@ -1088,7 +1089,7 @@ function planRun(st,plan,from,to,state){
   const P=st.P,T=st.T,sp=st.sp,dirT=(plan.dir==='spike'?1:-1)*dirOf(st.sym);
   let open=state&&state.open?{ei:from-1-state.open.held,ep:state.open.ep,t0:state.open.t0}:null;
   let last=-1; for(let i=from-1;i>=0&&i>=from-400000;i--){ if(i<from-1 && T[i+1]-T[i]>GAP_S) break; if(sp[i]){ last=i; break; } }
-  const trades=[]; let voids=0;
+  const trades=[], sig=plan.rule.startsWith('f:')?planMask(st,plan,from,to):null; let voids=0;
   for(let i=from;i<to;i++){
     if(i>0 && T[i]-T[i-1]>GAP_S){ if(open){ voids++; open=null; } last=-1; }
     if(open){
@@ -1096,12 +1097,12 @@ function planRun(st,plan,from,to,state){
       const runEnd=sp[i] && !(i+1<to && sp[i+1]);
       if(sp[i] && plan.dir==='spike'){ if(runEnd) why='spike'; }
       else if(sp[i] && !(i>0&&sp[i-1]) && plan.stop>0) why='stop';
-      if(!why){ const pnl=dirT*(P[i]-open.ep); if(plan.stop>0 && pnl<=-plan.stop) why='stop'; else if(i-open.ei>=plan.K) why='time'; }
+      if(!why){ const pnl=dirT*(P[i]-open.ep); if(plan.stop>0 && pnl<=-plan.stop) why='stop'; else if(i-open.ei>=plan.K && !(sp[i] && plan.dir==='spike')) why='time'; }
       if(why){ trades.push({t0:open.t0,t1:T[i],pnl:+(dirT*(P[i]-open.ep)-plan.cost).toFixed(5),why,hold:i-open.ei}); open=null; if(sp[i]) last=i; continue; }
     }
     if(sp[i]){ last=i; continue; }
     if(!open){
-      const ok = plan.rule==='always' || (plan.rule==='after' && i>0 && sp[i-1] && T[i]-T[i-1]<=GAP_S) || (plan.rule==='wait' && last>=0 && i-last>=plan.tssThr);
+      const ok = sig ? sig(i) : plan.rule==='always' || (plan.rule==='after' && i>0 && sp[i-1] && T[i]-T[i-1]<=GAP_S) || (plan.rule==='wait' && last>=0 && i-last>=plan.tssThr);
       if(ok) open={ei:i,ep:P[i],t0:T[i]};
     }
   }
@@ -1170,7 +1171,7 @@ function renderJournal(){
     if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); openVal=signed(dirT*(st.P[st.P.length-1]-o.ep),2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
     const sec=document.createElement('section'); sec.className='card'; sec.dataset.plan=p.id;
     const k=[['صفقات منذ البدء',`${fmtInt(a.n)}${p.voids?` · ${p.voids} أُلغيت لفجوة`:''}`],['الربح التراكمي',signed(a.sum+(0),2)],['متوسط الصفقة: فعلي · متوقع',`${signed(a.mean,3)} · ${signed(h.mean,3)}`],['نسبة الربح: فعلي · متوقع',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(h.win,0)}`],['الصفقة الحالية',openVal,openSub]];
-    sec.innerHTML=`<div class="card-head"><h3>${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(RULES[p.rule])}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${p.cost}</h3>
+    sec.innerHTML=`<div class="card-head"><h3>${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(ruleName(p))}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${fmt(p.cost,p.cost?3:0)}</h3>
       <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · التوقع من ${fmtInt(h.n)} صفقة تاريخية</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
       <div class="verdict" data-v="${v.cls}">${v.cls==='edge'?ICON_EDGE:ICON_OK}<div><b>${esc(v.t)}</b><p>${esc(v.b)}</p></div></div>
       <section class="kpis">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val" style="font-size:1rem">${esc(x[1])}</span>${x[2]?`<span class="sub">${esc(x[2])}</span>`:''}</div>`).join('')}</section>
@@ -1186,6 +1187,135 @@ function jAct(e){
   else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks']; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
   jSave(); renderJournal(); return true;
 }
+
+/* ---------------- real commission: Deriv quotes it publicly for Multiplier contracts, as a fixed share of exposure ---------------- */
+const Costs=(()=>{
+  let map={}, busy=false; try{ map=JSON.parse(localStorage.getItem('bc-cost-v1')||'{}')||{}; }catch(e){}
+  const fresh=c=>c&&Date.now()-c.t<864e5;
+  async function load(){
+    if(busy||S.mode!=='live') return; busy=true; const ws=Live.ws;
+    for(const sym of S.symbols){ if(fresh(map[sym])) continue; if(Live.ws!==ws||S.mode!=='live') break;
+      try{ const c=await wsSend({contracts_for:sym}), m=((c.contracts_for||{}).available||[]).find(x=>x.contract_type==='MULTUP');
+        if(!m){ map[sym]={none:true,t:Date.now()}; }
+        else { const mu=m.multiplier_range[0], r=(await wsSend({proposal:1,amount:100,basis:'stake',contract_type:'MULTUP',currency:'USD',underlying_symbol:sym,multiplier:mu})).proposal; if(r&&r.commission>=0) map[sym]={pct:r.commission/(100*mu),mult:m.multiplier_range,t:Date.now()}; }
+        try{ localStorage.setItem('bc-cost-v1',JSON.stringify(map)); }catch(e){}
+        markScan(sym); }catch(e){ if(e&&/RateLimit/i.test(e.code||'')) await sleep(20000); }
+      await sleep(1300); }
+    busy=false; fillCosts(); refreshStats(); if(S.view==='hunt'){ dirty.cmp=true; schedule(); } if(Deep.res&&S.view==='deep') renderDeep();
+  }
+  const pts=sym=>{ const c=map[sym], st=stores.get(sym); return S.mode==='live'&&c&&c.pct>=0&&st&&st.P.length?c.pct*st.P[st.P.length-1]:NaN; };
+  return {load,pts,none:sym=>!!(map[sym]&&map[sym].none),known:()=>S.symbols.filter(s=>fin(pts(s))).length};
+})();
+/* cost used on the board: the real commission where Deriv offers a contract, otherwise the manual figure */
+function costOf(sym){ if(S.realCost){ const c=Costs.pts(sym); if(fin(c)) return c; } return S.cost; }
+function fillCosts(){ if(!S.realCost) return; const a=Costs.pts($('huntSym').value||S.symbol), b=Costs.pts($('jSym').value||S.symbol); if(fin(a)) $('huntCost').value=a.toFixed(3); if(fin(b)) $('jCost').value=b.toFixed(3); }
+
+/* ---------------- deep engine: its own worker pool, results compared with shuffled markets ---------------- */
+const DE=BCDeep(E);
+const Deep={running:false,res:null,cost:'real',list:'top',log:[],waiting:false};
+try{ Deep.log=JSON.parse(localStorage.getItem('bc-deeplog-v1')||'[]')||[]; }catch(e){}
+function deepPool(size,jobs,onProg){
+  const url=URL.createObjectURL(new Blob([BCEngine.toString()+'\n'+BCDeep.toString()+'\n('+BCDeepWorker.toString()+')();'],{type:'text/javascript'}));
+  return new Promise((res,rej)=>{ const out=new Array(jobs.length), ws=[]; let next=0, left=jobs.length, dead=false;
+    const end=err=>{ if(dead) return; dead=true; ws.forEach(w=>w.terminate()); URL.revokeObjectURL(url); err?rej(err):res(out); };
+    const feed=w=>{ if(next>=jobs.length) return; const id=next++, j=jobs[id].make(); w.postMessage({id,type:jobs[id].type,payload:j.payload},j.transfer); };
+    for(let k=0;k<Math.min(size,jobs.length);k++){ let w; try{ w=new Worker(url); }catch(e){ return end(e); } ws.push(w);
+      w.onerror=e=>{ e.preventDefault&&e.preventDefault(); end(new Error(e.message||'worker')); };
+      w.onmessage=e=>{ const d=e.data; if(d.prog!==undefined){ onProg(d.id,d.prog); return; } if(!d.ok) return end(new Error(d.error)); out[d.id]=d.result; if(--left===0) end(); else feed(w); };
+      feed(w); } });
+}
+const deepReady=force=>S.symbols.map(s=>stores.get(s)).filter(st=>st&&st.loaded&&!st.error&&(force||S.mode==='demo'||st.ready)&&st.A&&!st.A.insufficient);
+async function runDeep(auto){
+  if(Deep.running) return; const sts=deepReady(Deep.forced), miss=S.symbols.filter(s=>{ const st=stores.get(s); return st&&!st.error; }).length-sts.length;
+  if(sts.length<2||(miss>0&&!Deep.forced)){ Deep.waiting=true; $('dState').textContent=`بانتظار اكتمال التاريخ: ${sts.length} / ${sts.length+miss} مؤشراً. يبدأ البحث وحده عند الاكتمال، أو اضغط الزر للبدء بالمتاح الآن.`; return; }
+  Deep.waiting=false; Deep.forced=false; Deep.waitT=undefined; Deep.running=true; $('dRun').disabled=true; $('dProg').hidden=false; $('dBar').style.width='0%';
+  const cap=innerWidth<700?86400:400000, sh=+$('dSh').value, mode=S.mode, t0=Date.now();
+  const pack=(st,lim)=>{ const a=Math.max(0,st.P.length-lim), P=stitched(st.P.slice(a),st.T.slice(a)), T=Float64Array.from(st.T.slice(a)); return {sym:st.sym,s:dirOf(st.sym),N:nominal(st.sym),sens:S.sens,dec:st.dec,P,T}; };
+  const jobs=[{type:'research',make:()=>{ const list=sts.map(st=>pack(st,Math.min(cap,200000))); return {payload:{list,opts:{}},transfer:list.flatMap(q=>[q.P.buffer,q.T.buffer])}; }}]
+    .concat(sts.map((st,i)=>({type:'factory',make:()=>{ const q=pack(st,cap); q.seed=1000+i*97; return {payload:{q,opts:{shuffles:sh}},transfer:[q.P.buffer,q.T.buffer]}; }})));
+  let fa=0, units=0; const tot=sts.length*(sh+1), stage={features:'يبني 50 عاملاً لكل تك مختار',factors:'يختبر كل عامل وحده',model:'يدرّب النموذج ويختبره على المستقبل',power:'يزرع إشارات مخفية ليقيس حساسيته',done:'انتهى الذكاء الاصطناعي'}; let st1='features';
+  const size=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
+  try{
+    const out=await deepPool(size,jobs,(id,p)=>{ if(id===0){ fa=p.f; st1=p.t; } else units++; $('dBar').style.width=(100*(0.35*fa+0.65*units/tot)).toFixed(1)+'%'; $('dState').textContent=`${stage[st1]||''} · المصنع اختبر ${fmtInt(units*DE.NPLAN)} خطة`; });
+    if(mode!==S.mode) throw new Error('mode');
+    Deep.res={ai:out[0],fac:out.slice(1).filter(r=>!r.insufficient),sh,at:Date.now(),ms:Date.now()-t0,demo:mode==='demo'}; Deep.comb={};
+    const c=deepComb(deepCostMode()), a=Deep.res.ai;
+    if(!Deep.res.demo&&a.main){ Deep.log.unshift({t:Date.now(),ticks:a.ticks,pos:a.pos,auc:a.main.auc,z:a.main.z,p:c.p}); Deep.log=Deep.log.slice(0,60); try{ localStorage.setItem('bc-deeplog-v1',JSON.stringify(Deep.log)); }catch(e){} }
+    $('dState').textContent=`انتهى خلال ${fmtInt(Deep.res.ms/1000)} ث على ${size} أنوية · ${hhmmss(Date.now()/1000)}`;
+    if(auto&&!Deep.res.demo&&a.main&&a.main.z>=3.5){ alertLog.unshift({t:Date.now(),sym:S.symbol,kind:'hot',text:`المحرك العميق وجد إشارة: AUC ${fmt(a.main.auc,3)}، z ${fmt(a.main.z,1)}`}); unread++; $('alertBadge').textContent=String(unread); $('alertBadge').hidden=false; toast('المحرك العميق وجد إشارة قبل الانفجار. افتح «المحرك العميق».'); if(S.alerts.sound) beep('hot'); }
+    if(S.view==='deep') renderDeep();
+  }catch(e){ console.warn('deep',e); $('dState').textContent='تعذّر البحث العميق في هذا المتصفح أو تغيّر الاتصال أثناءه. أعد المحاولة.'; }
+  Deep.running=false; $('dRun').disabled=false; $('dRun').textContent='أعد البحث'; $('dProg').hidden=true;
+}
+setInterval(()=>{ if(Deep.running) return; if(Deep.waiting){ if(Deep.waitT===undefined) Deep.waitT=Date.now(); if(Date.now()-Deep.waitT>240000) Deep.forced=true; runDeep(); } else if(S.deepAuto&&S.mode==='live'&&Deep.res&&Date.now()-Deep.res.at>36e5) runDeep(true); },4000);
+const deepCostMode=()=>Deep.cost==='real'&&!(Deep.res&&Deep.res.demo)&&Costs.known()>0?'real':'zero';
+function deepComb(m){ const key=m+(m==='real'?Costs.known():''); if(!Deep.comb[key]) Deep.comb[key]=DE.combine(Deep.res.fac,m==='real'?s=>{ const c=Costs.pts(s); return fin(c)?c:null; }:()=>0,30); return Deep.comb[key]; }
+function planText(id,f){ const q=DE.planOf(id), stop=DE.SM[q.stop]*f.med; return `${q.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${DE.RULE[q.r].name} · حتى ${fmtInt(DE.Kof(f.mean,q.k))} تك${stop?` · وقف ${fmt(stop,2)}`:''}`; }
+function renderDeep(){
+  const R=Deep.res; $('dEmpty').hidden=!!R; $('dOut').hidden=!R; if(!R) return;
+  const a=R.ai, m=a.main, mode=deepCostMode(), c=deepComb(mode), c0=deepComb('zero'), avg=k=>c.sh.reduce((x,s)=>x+s[k],0)/Math.max(1,c.sh.length);
+  const aiHit=!!(m&&m.z>=3.02), facHit=c.p<=0.05&&c.real.sig12>0, seen=a.power?a.power.filter(p=>p.found).sort((x,y)=>x.boost-y.boost)[0]:null, tested=R.fac.length*DE.NPLAN*(R.sh+1);
+  // headline
+  verdict($('dVerdict'),aiHit||facHit,
+    aiHit&&facHit?'إشارة وخطة تتجاوزان الحظ معاً: سجّل أقوى الخطط في السجل الورقي قبل أي مال':aiHit?'النموذج يتوقع الانفجار أفضل من الصدفة، لكن لا خطة تحوّل ذلك إلى ربح بعد':facHit?'خطة واحدة على الأقل تتجاوز أفضل ما يصنعه الحظ':'لا إشارة تسبق الانفجار، ولا خطة تتجاوز الحظ',
+    `${R.demo?'بيانات محاكاة، للعرض فقط. ':''}بحث المحرك في ${fmtInt(a.ticks||0)} تك و${fmtInt(a.pos||0)} انفجاراً، وأجرى ${fmtInt(tested)} اختبار خطة. ${m?`دقة النموذج AUC ${fmt(m.auc,3)} (0.5 = تخمين).`:''} أفضل خطة ${facHit?'تفوقت على':'لم تتفوق على'} أفضل ما وجدناه في ${c.sh.length} سوقاً مخلوطاً عشوائياً (p = ${fmtP(c.p)}).${!aiHit&&seen?` والمحرك ليس أعمى: كشف إشارة مزروعة ترفع الخطر ${Math.round((seen.boost-1)*100)}%.`:''}`);
+  const cells=[['التكات المدروسة',shortNum(a.ticks||0,0),`${a.idx||0} مؤشراً`],['الانفجارات',fmtInt(a.pos||0),'كلها تدخل في التعليم أو الاختبار'],['العوامل لكل تك',fmtInt(a.nf||0),`${a.trees||0} شجرة في كل نموذج`],['اختبارات الخطط',shortNum(tested,0),`${fmtInt(R.fac.length*DE.NPLAN)} خطة × ${R.sh+1} سوقاً`],['دقة النموذج AUC',m?fmt(m.auc,3):'—',m?`z = ${fmt(m.z,2)} · المطلوب 3.02`:''],['خطط قوية في الفترتين',fmtInt(c.real.sig12),`بالحظ وحده ${fmt(avg('sig12'),1)}`]];
+  $('dStrip').innerHTML=cells.map(x=>`<div><span class="lab">${esc(x[0])}</span><span class="val">${esc(x[1])}</span><span class="sub">${esc(x[2])}</span></div>`).join('');
+  if(m) renderDeepAI(a,m,aiHit,seen); renderDeepFactory(R,c,mode,avg,facHit); renderDeepNeed(m); renderDeepLog();
+}
+function renderDeepAI(a,m,hit,seen){
+  $('dAiSub').textContent=`نموذج أشجار معززة يتعلم من ${fmtInt(a.rows)} تك مختارة: كل تك سبق انفجاراً مقابل 8 تكات عادية من المؤشر نفسه. يتعلم من الماضي فقط ويُختبر ${m.folds.length} مرات على ما جاء بعده.`;
+  { const W=560,H=240,L=38,R=8,T=12,B=32, mx=Math.max(1.4,...m.lifts.map(l=>l.lift+1.96*l.se))*1.03, ys=sc(0,mx,H-B,T), bw=(W-L-R)/10; let g=yAxis(ys,ticks(0,mx,4),L,R,W,v=>v.toFixed(1)+'×');
+    m.lifts.forEach((l,i)=>{ const x=L+i*bw+5,w=bw-10,y0=ys(0), lo=l.lift-1.96*l.se, hi=l.lift+1.96*l.se; g+=`<path class="bar hit${lo>1&&hit?' hot':''}" d="${barPath(x,y0,w,y0-ys(l.lift),4)}" data-tip="${esc(`الشريحة ${i+1} من 10\nالخطر الفعلي ×${l.lift.toFixed(2)} (${lo.toFixed(2)}–${hi.toFixed(2)})\n${fmtInt(l.k)} انفجاراً`)}"/><line class="whisk" x1="${x+w/2}" x2="${x+w/2}" y1="${ys(hi)}" y2="${ys(Math.max(0,lo))}"/><text x="${x+w/2}" y="${H-B+14}" text-anchor="middle">${i+1}</text>`; });
+    g+=`<line class="ref" x1="${L}" x2="${W-R}" y1="${ys(1)}" y2="${ys(1)}"/><text x="${W-R}" y="${H-3}" text-anchor="end" class="ar">شريحة الثقة (10 = الأخطر حسب النموذج)</text>`; $('dLift').innerHTML=svgWrap(W,H,g,'الخطر الفعلي حسب شريحة الثقة'); }
+  const top=m.lifts[9]; verdict($('dAiVerdict'),hit,hit?`النموذج يتفوق على الصدفة: AUC ${fmt(m.auc,3)}`:`النموذج يخمّن: AUC ${fmt(m.auc,3)}`,`في أخطر 10% من التكات حسب النموذج كان الخطر الفعلي ×${top.lift.toFixed(2)} من المتوسط (نطاق 95% من ${(top.lift-1.96*top.se).toFixed(2)} إلى ${(top.lift+1.96*top.se).toFixed(2)}). نتائج الفترات: ${m.folds.map(f=>f.auc.toFixed(3)).join('، ')}.`);
+  $('dPower').tBodies[0].innerHTML=a.power.map(p=>`<tr><td>ترفع الخطر ${Math.round((p.boost-1)*100)}% في ${pct(p.share,0)} من التكات</td><td class="n">${fmt(p.auc,3)}</td><td class="n">${fmt(p.z,1)}</td><td>${p.found?'<span class="tagp hot">كشفها</span>':'<span class="tagp">أضعف من أن تُرى</span>'}</td></tr>`).join('')+`<tr><td><b>السوق الحقيقي</b></td><td class="n">${fmt(m.auc,3)}</td><td class="n">${fmt(m.z,1)}</td><td>${hit?'<span class="tagp hot">إشارة</span>':'<span class="tagp">لا شيء</span>'}</td></tr>`;
+  $('dPowerNote').textContent=seen?`لو كانت في السوق إشارة ترفع خطر الانفجار ${Math.round((seen.boost-1)*100)}% أو أكثر في سُبع الوقت تقريباً، لرآها المحرك بهذه الكمية من البيانات.`:'البيانات الحالية أقل من أن تكشف حتى الإشارات المزروعة. زد عمق التاريخ أو انتظر تراكمه.';
+  const z=a.size; if(z) verdict($('dSize'),z.z>=3.02,z.z>=3.02?`حجم الانفجار القادم متوقع جزئياً: r = ${signed(z.r,2)}`:`حجم الانفجار القادم أيضاً لا يمكن توقعه: r = ${signed(z.r,2)}`,`اختبرنا نموذجاً ثانياً يتوقع حجم الانفجار على ${fmtInt(z.n)} انفجاراً لم يرها (z = ${fmt(z.z,2)}).`); else $('dSize').innerHTML='';
+  const color=p=>{ const v=Math.min(1,-Math.log10(Math.max(p,1e-6))/4); return `color-mix(in srgb,var(--zone) ${Math.round(v*85)}%,var(--surface-2))`; };
+  $('dFactors').innerHTML=Object.keys(DE.GROUPS).map(k=>{ const L=a.factors.filter(f=>f.g===k&&fin(f.p)); return L.length?`<div><h4>${esc(DE.GROUPS[k])}</h4><ul>${L.map(f=>`<li class="${f.q<0.05?'q':''}" style="background:${color(f.p)}" data-tip="${esc(`${f.name}\np = ${fmtP(f.p)} · بعد التصحيح q = ${fmtP(f.q)}\nأخطر شريحة ×${fmt(f.mx,2)}`)}">${esc(f.name)}</li>`).join('')}</ul></div>`:''; }).join('');
+  const raw=a.factors.filter(f=>f.p<0.05).length, bh=a.factors.filter(f=>f.q<0.05); $('dFacNote').textContent=`${raw} من ${a.factors.length} عاملاً دالة قبل التصحيح، والمتوقع بالصدفة ${fmt(a.factors.length*0.05,1)}. ${bh.length?`يصمد بعد التصحيح: ${bh.map(f=>f.name).join('، ')}.`:'لا عامل يصمد بعد التصحيح.'}`;
+}
+function renderDeepFactory(R,c,mode,avg,hit){
+  const noC=S.symbols.filter(s=>Costs.none(s)), real=mode==='real';
+  $('dFacSub').textContent=`كل خطة = اتجاه × لحظة دخول (${DE.RULE.length} قاعدة) × أقصى انتظار × وقف خسارة، على كل مؤشر. تُختار الخطط من أول 60% من التاريخ وتُختبر على آخر 40%. ثم يُعاد كل شيء على ${R.sh} سوقاً مخلوطاً: التكات والانفجارات نفسها بترتيب عشوائي.`;
+  document.querySelectorAll('#dCostSeg button').forEach(b=>{ b.setAttribute('aria-pressed',b.dataset.c===mode); b.disabled=b.dataset.c==='real'&&(R.demo||!Costs.known()); });
+  $('dCostNote').textContent=R.demo?'العمولة الحقيقية تظهر مع البيانات المباشرة فقط.':real?`${c.nIdx} مؤشراً لها عقود Multipliers.${noC.length?` لا تتيح Deriv هذا العقد على ${noC.map(prettySym).join('، ')}، فهي مستبعدة هنا.`:''}`:'بدون عمولة: يبين هل يوجد نمط أصلاً، لا هل يربح.';
+  const rows=[['خطط لها صفقات كافية','plans'],['رابحة في فترة البحث','pos1'],['رابحة في الفترتين','pos12'],['رابحة بقوة في البحث (t ≥ 2)','sig1'],['رابحة بقوة في الفترتين','sig12']], mx=Math.max(c.real.plans,avg('plans'),1), w=v=>(v>0?Math.max(1,100*Math.sqrt(v/mx)):0).toFixed(1);
+  $('dFunnel').innerHTML=`<div class="funnel">${rows.map(([t,k])=>`<div class="r"><span>${t}</span><div class="b"><i style="width:${w(c.real[k])}%"></i><span class="num">${fmtInt(c.real[k])}</span></div><div class="b s"><i style="width:${w(avg(k))}%"></i><span class="num">${fmt(avg(k),avg(k)<10?1:0)}</span></div></div>`).join('')}</div><div class="legend" style="margin-top:12px"><span><i class="sw" style="background:var(--zone)"></i>السوق الحقيقي</span><span><i class="sw" style="background:var(--muted)"></i>متوسط السوق المخلوط</span><span class="muted">طول الشريط بمقياس الجذر التربيعي</span></div>`;
+  { const W=560,H=150,L=16,R2=16,B=34, v=c.sh.map(s=>s.best).filter(fin), rb=c.real.best, all=v.concat(fin(rb)?[rb]:[],[0]), mn=Math.min(...all)-.3, mxx=Math.max(...all)+.3, xs=sc(mn,mxx,L,W-R2), y=H-B-10; let g='';
+    ticks(mn,mxx,6).forEach(t=>g+=`<line class="grid" x1="${xs(t)}" x2="${xs(t)}" y1="14" y2="${H-B}"/><text x="${xs(t)}" y="${H-B+14}" text-anchor="middle">${t}</text>`);
+    const used=[]; v.slice().sort((a,b)=>a-b).forEach(b=>{ const x=xs(b); let k=0; while(used.some(u=>u[1]===k&&Math.abs(u[0]-x)<11)) k++; used.push([x,k]); g+=`<circle class="pt muted hit" r="4.5" cx="${x}" cy="${y-k*11}" data-tip="${esc(`أفضل خطة في سوق مخلوط: ${b.toFixed(2)}`)}"/>`; });
+    if(fin(rb)) g+=`<line class="now" style="stroke:var(--zone);stroke-width:2" x1="${xs(rb)}" x2="${xs(rb)}" y1="14" y2="${H-B}"/><text x="${xs(rb)}" y="10" text-anchor="middle" class="lbl ar">الحقيقي ${rb.toFixed(2)}</text>`;
+    g+=`<text x="${W-R2}" y="${H-3}" text-anchor="end" class="ar">درجة أفضل خطة</text>`; $('dBest').innerHTML=svgWrap(W,H,g,'أفضل خطة حقيقية مقابل الحظ'); }
+  verdict($('dFacVerdict'),hit,hit?`أفضل خطة تتجاوز الحظ (p = ${fmtP(c.p)})`:`أفضل خطة لا تتجاوز الحظ (p = ${fmtP(c.p)})`,`في ${c.sh.filter(s=>s.best>=c.real.best).length} من ${c.sh.length} سوقاً مخلوطاً وجد البحث نفسه خطة بهذه القوة أو أقوى. ${hit?'سجّلها في السجل الورقي وراقبها على المستقبل.':real&&c.real.pos1<c.real.plans*.1?`وبعد العمولة ربحت ${pct(c.real.pos1/Math.max(1,c.real.plans),1)} فقط من الخطط في فترة البحث.`:''}`);
+  document.querySelectorAll('#dTopSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===Deep.list));
+  const seenK=new Set(), pick=[]; for(const x of c[Deep.list]){ const q=DE.planOf(x.id), k=x.sym+q.dir+q.r; if(seenK.has(k)) continue; seenK.add(k); pick.push(x); if(pick.length>=12) break; }
+  $('dTop').tBodies[0].innerHTML=pick.map(x=>{ const f=R.fac.find(r=>r.sym===x.sym), st=x.z1>=2&&x.z2>=2, sg=v=>v>0?'pos':'neg'; return `<tr><td>${esc(prettySym(x.sym))}</td><td>${esc(planText(x.id,f))}</td><td class="n"><span class="${sg(x.m1)}">${signed(x.m1,3)}</span> <span class="muted">× ${fmtInt(x.n1)}</span></td><td class="n">${fmt(x.z1,2)}</td><td class="n"><span class="${sg(x.m2)}">${signed(x.m2,3)}</span> <span class="muted">× ${fmtInt(x.n2)}</span></td><td class="n">${fmt(x.z2,2)}</td><td>${st&&hit?'<span class="tagp hot">تتجاوز الحظ</span>':st?'<span class="tagp watch">قوية، لكن الحظ يصنع مثلها</span>':x.m2<=0?'<span class="tagp neg">انهارت في التأكيد</span>':x.m1<=0?'<span class="tagp neg">خاسرة</span>':'<span class="tagp">ضعيفة</span>'}</td><td><button type="button" class="btn" data-rec="${esc(x.sym)}|${x.id}"${R.demo?' disabled title="يحتاج بيانات مباشرة"':''}>سجّل</button></td></tr>`; }).join('')||'<tr><td colspan="8" class="muted">لا خطة لها صفقات كافية.</td></tr>';
+}
+function renderDeepNeed(m){
+  const cap=m?m.lifts[9].lift+1.96*m.lifts[9].se:NaN, L=[];
+  for(const sym of S.symbols){ const A=stores.get(sym).A, cost=Costs.pts(sym); if(!A||A.insufficient||!A.hunt||!fin(cost)) continue; const tgt=A.interval.mean/4, K=A.hunt.Ks.reduce((a,b)=>Math.abs(b-tgt)<Math.abs(a-tgt)?b:a), x=huntAt(A,K,0); if(!x||!(x.win>x.loss)) continue; const need=x.pc+cost/(x.win-x.loss); L.push({sym,cost,K,x,need,lift:need/x.pc}); }
+  L.sort((a,b)=>a.lift-b.lift);
+  $('dNeed').tBodies[0].innerHTML=L.map(r=>`<tr><td>${esc(prettySym(r.sym))}</td><td class="n">${fmt(r.cost,2)}</td><td class="n">${fmtInt(r.K)}</td><td class="n">${signed(r.x.win,2)}</td><td class="n">${signed(r.x.loss,2)}</td><td class="n">${pct(r.x.pc,1)}</td><td class="n">${r.need>1?'أكثر من 100%':pct(r.need,1)}</td><td class="n"><b>×${fmt(r.lift,2)}</b></td></tr>`).join('')||'<tr><td colspan="8" class="muted">تظهر بعد جلب العمولات من Deriv (بيانات مباشرة فقط).</td></tr>';
+  $('dNeedNote').textContent=L.length?`نفترض أن المؤشر متعادل قبل العمولة، وهو ما تقوله البيانات. أسهل مؤشر الآن يحتاج إشارة ترفع احتمال الاصطياد ×${fmt(L[0].lift,2)} (${prettySym(L[0].sym)}).${fin(cap)?` وأقصى رفع يمكن أن يكون عند النموذج في أخطر 10% من التكات هو ×${fmt(cap,2)} (الحد الأعلى لنطاق 95%).`:''} العمولة من عقود Multipliers. إذا كنت تتداول على MT5 فالتكلفة هي الفارق (السبريد) هناك، وقد تختلف.`:'';
+}
+function renderDeepLog(){ $('dLog').tBodies[0].innerHTML=Deep.log.slice(0,15).map(l=>`<tr><td class="n">${new Date(l.t).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td class="n">${fmtInt(l.ticks)}</td><td class="n">${fmtInt(l.pos)}</td><td class="n">${fmt(l.auc,3)}</td><td class="n">${fmt(l.z,2)}</td><td class="n">${fmtP(l.p)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">يُسجّل كل بحث على البيانات المباشرة هنا.</td></tr>'; }
+function recordDeep(key){
+  const [sym,ids]=key.split('|'), id=+ids, f=Deep.res.fac.find(r=>r.sym===sym), q=DE.planOf(id), st=stores.get(sym); if(!st||!st.ready||S.mode!=='live'){ toast('يحتاج بيانات Deriv المباشرة'); return; }
+  const c=Costs.pts(sym), n=st.P.length, plan={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sym,dir:q.dir,rule:'f:'+DE.RULE[q.r].k,K:DE.Kof(f.mean,q.k),stop:+(DE.SM[q.stop]*f.med).toFixed(4),cost:Deep.cost==='real'&&fin(c)?+c.toFixed(4):0,
+    fx:{mean:f.mean,med:f.med,sig:f.sig,mu:f.mu,thr:f.thr},createdAt:st.T[n-1],stopped:false,trades:[],agg:aggOf([]),voids:0,state:null,lastT:st.T[n-1]};
+  const ha=aggOf(planRun(st,plan,Math.max(1,lowerBound(st.T,f.tc)),n,null).trades); // expectation from the confirm period only, never from the ticks that selected the plan
+  plan.hist={n:ha.n,mean:ha.mean,sd:ha.sd,win:ha.n?ha.wins/ha.n:NaN,from:f.tc,to:plan.createdAt};
+  J.plans.unshift(plan); jSave(); toast(`بدأ تسجيل الخطة على ${prettySym(sym)} في السجل الورقي`);
+}
+/* entry signal of a factory plan on live ticks, with the constants frozen when the plan was recorded */
+function planMask(st,plan,from,to){
+  const back=Math.ceil(12*plan.fx.mean)+600, a=Math.max(0,from-back), P=stitched(st.P.slice(a,to),st.T.slice(a,to)), T=st.T.slice(a,to), sp=Uint8Array.from(st.sp.slice(a,to)), n=P.length, d=new Float64Array(n), ev=[]; sp[0]=0;
+  for(let i=1;i<n;i++){ d[i]=P[i]-P[i-1]; if(sp[i]&&!sp[i-1]) ev.push(i); }
+  const c=DE.context(P,T,dirOf(st.sym),nominal(st.sym),0,st.dec,{d,sp,ev,sig:plan.fx.sig,mu:plan.fx.mu,thr:plan.fx.thr,medSize:plan.fx.med,mean:plan.fx.mean}), m=DE.mask(plan.rule.slice(2),c); return i=>m[i-a]===1;
+}
+const ruleName=p=>p.rule.startsWith('f:')?(DE.RULE.find(r=>r.k===p.rule.slice(2))||{name:p.rule}).name:RULES[p.rule];
 
 /* ---------------- alerts ---------------- */
 const alertLog=[]; let unread=0, audio=null;
@@ -1230,20 +1360,25 @@ function exportTicks(){
 }
 
 /* ---------------- router + events ---------------- */
-const VIEWS=['board','analysis','hunt','patterns','journal','lab'];
+const VIEWS=['board','deep','analysis','hunt','patterns','journal','lab'];
 function route(){
   const h=(location.hash||'').slice(1), v=VIEWS.includes(h)?h:'board';
+  if(S.view!==v) window.scrollTo(0,0);
   S.view=v; VIEWS.forEach(x=>$('view-'+x).hidden=x!==v);
   document.querySelectorAll('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.view===v)); document.querySelectorAll('.tabs a').forEach(a=>{ if(a.dataset.view===v) a.setAttribute('aria-current','page'); });
   if(v!=='board'){ ensureDepth(S.symbol); dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.hunt=true; }
   else { S.symbols.forEach(markScan); dirty.sort=true; dirty.tape=true; lastStrip=0; }
   if(v==='patterns') renderPatterns();
+  if(v==='deep'){ renderDeep(); if(!Deep.res&&!Deep.running) runDeep(); }
   if(v==='journal'){ stepJournal(); renderJournal(); }
   schedule();
 }
 window.addEventListener('hashchange',route);
 document.addEventListener('click',e=>{
   if(jAct(e)) return;
+  const rec=e.target.closest('[data-rec]'); if(rec){ recordDeep(rec.dataset.rec); rec.disabled=true; rec.textContent='مسجّلة'; return; }
+  const dc=e.target.closest('#dCostSeg button'); if(dc){ Deep.cost=dc.dataset.c; if(Deep.res) renderDeep(); return; }
+  const dt=e.target.closest('#dTopSeg button'); if(dt){ Deep.list=dt.dataset.t; if(Deep.res) renderDeep(); return; }
   const row=e.target.closest('#boardBody tr[data-sym], #tape li[data-sym], #cmpTable tr[data-sym]'); if(row){ setSymbol(row.dataset.sym); location.hash='#analysis'; return; }
   const th=e.target.closest('#boardTable th[data-sort]'); if(th){ const k=th.dataset.sort; S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:k==='name'||k==='last'?1:-1}; save(); updateHeaders(); dirty.sort=true; schedule(); return; }
   const kc=e.target.closest('#kindChips button'); if(kc){ S.kind=kc.dataset.k; save(); updateChips(); applyFilters(); return; }
@@ -1260,6 +1395,9 @@ $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); })
 $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
+$('realCost').checked=S.realCost; $('realCost').addEventListener('change',e=>{ S.realCost=e.target.checked; save(); fillCosts(); refreshStats(); dirty.cmp=true; });
+$('dRun').addEventListener('click',()=>{ Deep.forced=true; runDeep(); }); $('dAuto').checked=!!S.deepAuto; $('dAuto').addEventListener('change',e=>{ S.deepAuto=e.target.checked; save(); });
+$('jSym').addEventListener('change',fillCosts);
 $('jAdd').addEventListener('click',addPlan);
 $('jRule').addEventListener('change',e=>{ $('jWaitWrap').hidden=e.target.value!=='wait'; });
 $('jWaitWrap').hidden=true;
@@ -1305,7 +1443,7 @@ $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $(
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J};
+if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

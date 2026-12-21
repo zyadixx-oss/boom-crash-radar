@@ -6,6 +6,7 @@
     </div>
     <nav class="tabs" aria-label="الأقسام">
       <a href="#board" data-view="board">لوحة الصيد</a>
+      <a href="#deep" data-view="deep">المحرك العميق</a>
       <a href="#analysis" data-view="analysis">التحليل</a>
       <a href="#hunt" data-view="hunt">مخطط الصيد</a>
       <a href="#patterns" data-view="patterns">صائد الأنماط</a>
@@ -48,7 +49,8 @@
       <div class="chips" id="flagChips"><button type="button" data-f="long" aria-pressed="false">انتظار ≥ 90%</button><button type="button" data-f="edge" aria-pressed="false">ميزة مؤكدة</button><button type="button" data-f="hot" aria-pressed="false">منطقة ساخنة</button></div>
       <span class="sep" aria-hidden="true"></span>
       <div class="slider"><label for="kSlider">أفق الصيد K</label><input type="range" id="kSlider" min="0" max="20" step="1"><output id="kOut" for="kSlider"></output></div>
-      <label class="inline">تكلفة الصفقة<input type="number" id="costIn" min="0" step="0.05" value="0"> نقطة</label>
+      <label class="inline"><input type="checkbox" id="realCost" checked> احسب عمولة Deriv الحقيقية</label>
+      <label class="inline">تكلفة يدوية<input type="number" id="costIn" min="0" step="0.05" value="0"> نقطة</label>
       <span class="hint" id="boardHint">اضغط أي صف لفتح تحليله · اضغط رأس العمود للترتيب</span>
     </div>
     <div class="tape" aria-label="شريط الانفجارات الحي">
@@ -66,7 +68,7 @@
             <th data-sort="pk" id="thPk">احتمال خلال K<small>مقاس من التاريخ</small></th>
             <th data-sort="rate">انفجار / ساعة</th>
             <th data-sort="avg">متوسط الفاصل<small>فعلي · معلن</small></th>
-            <th data-sort="size">وسيط الحجم<small>نقطة</small></th>
+            <th data-sort="size">وسيط الحجم<small>نقطة · عمولة Deriv</small></th>
             <th data-sort="bleed">نزف الانتظار<small>نقطة / 100 تك</small></th>
             <th data-sort="bal">التوازن<small>الانفجار ÷ النزف</small></th>
             <th data-sort="ev" id="thEv">قيمة الصيد عند K<small>نقطة / صفقة · 95%</small></th>
@@ -80,6 +82,73 @@
       </div>
     </div>
     <p class="muted small" style="max-width:110ch"><b style="color:var(--ink)">كيف تُقرأ اللوحة:</b> «احتمال خلال K» هو نسبة الانفجار المقاسة فعلاً لكل تك، مرفوعة لأفق K. «قيمة الصيد» هي متوسط ربح صفقة في اتجاه الانفجار تُفتح في أي لحظة وتُغلق عند الانفجار أو بعد K تك، محسوبة على كل تك في التاريخ، مع نطاق ثقة 95% بإعادة المعاينة. الأخضر أو الأحمر فقط لما يصمد بعد تصحيح المقارنة بين 20 مؤشراً (|z| ≥ 3.02)؛ فاختيار أفضل مؤشر من 20 يصنع «ميزة» بالصدفة حتى لو كان نطاق 95% فوق الصفر. «الذاكرة» تختبر هل يرتفع الخطر بعد انتظار طويل.</p>
+  </section>
+
+  <!-- ===================== DEEP ENGINE ===================== -->
+  <section class="view" id="view-deep" hidden>
+    <div class="section-title"><h2>المحرك العميق</h2><p>أقوى بحث في الموقع عن إشارة تسبق الانفجار. يجرّب ذكاءً اصطناعياً على 50 عاملاً من كل المؤشرات معاً، ثم يختبر آلاف خطط الصيد، ويعيد البحث نفسه على سوق مخلوط عشوائياً ليعرف كم من «النجاح» مجرد حظ.</p></div>
+    <section class="card">
+      <div class="lab-form">
+        <button type="button" class="btn primary" id="dRun">ابدأ البحث العميق</button>
+        <div class="ctl"><label for="dSh">أسواق مخلوطة للمقارنة</label><select id="dSh"><option value="19" selected>19 (سريع)</option><option value="49">49 (أدق)</option><option value="99">99 (الأدق، أبطأ)</option></select></div>
+        <label class="inline"><input type="checkbox" id="dAuto"> أعد البحث كل ساعة ونبّهني إن ظهرت إشارة</label>
+        <span class="muted small" id="dState" aria-live="polite" style="margin-inline-start:auto"></span>
+      </div>
+      <div class="dprog" id="dProg" hidden><i id="dBar"></i></div>
+    </section>
+    <p class="empty" id="dEmpty">لم يبدأ البحث بعد. يعمل في الخلفية ولا يوقف التحليل المباشر.</p>
+    <div id="dOut" class="view" hidden>
+      <div class="verdict" id="dVerdict"></div>
+      <div class="strip" id="dStrip"></div>
+
+      <div class="section-title"><h2>هل يستطيع الذكاء الاصطناعي توقع الانفجار؟</h2><p id="dAiSub"></p></div>
+      <div class="grid2">
+        <section class="card">
+          <div class="card-head"><h3>خطر الانفجار حسب ثقة النموذج</h3><p>كل تكات الاختبار مرتبة من الأقل إلى الأعلى خطراً حسب النموذج. النموذج النافع يرسم سلّماً صاعداً.</p></div>
+          <div class="figure" dir="ltr" id="dLift"></div>
+          <div class="legend"><span><i class="sw" style="background:var(--ink-2)"></i>الخطر الفعلي بعد التوقع</span><span><i class="sw dash"></i>المتوسط ×1</span></div>
+          <div class="verdict" id="dAiVerdict"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h3>هل المحرك قوي بما يكفي ليرى إشارة؟</h3><p>زرعنا إشارة مخفية في البيانات نفسها، ثم شغّلنا المحرك نفسه عليها.</p></div>
+          <div class="tbl-wrap"><table id="dPower"><thead><tr><th>الإشارة المزروعة</th><th>دقة النموذج (AUC)</th><th>القوة z</th><th>هل كشفها؟</th></tr></thead><tbody></tbody></table></div>
+          <p class="muted small" id="dPowerNote"></p>
+          <div class="verdict" id="dSize"></div>
+        </section>
+      </div>
+      <section class="card">
+        <div class="card-head"><h3>خريطة العوامل الخمسين</h3><p>كل عامل وحده: هل تختلف قيمته قبل الانفجار عن الأوقات العادية؟ اللون الأقوى = دليل أقوى قبل التصحيح، والإطار = يصمد بعد التصحيح.</p></div>
+        <div id="dFactors" class="fgroups"></div>
+        <p class="muted small" id="dFacNote"></p>
+      </section>
+
+      <div class="section-title"><h2>مصنع الخطط</h2><p id="dFacSub"></p></div>
+      <div class="bar"><div class="seg" role="group" aria-label="التكلفة" id="dCostSeg"><button type="button" data-c="real" aria-pressed="true">بعد عمولة Deriv</button><button type="button" data-c="zero" aria-pressed="false">بدون عمولة</button></div><span class="hint" id="dCostNote"></span></div>
+      <div class="grid2">
+        <section class="card">
+          <div class="card-head"><h3>كم خطة تنجو من كل مرحلة؟</h3><p>السوق الحقيقي مقابل متوسط الأسواق المخلوطة. إذا تساوى الرقمان فالنجاح حظ.</p></div>
+          <div id="dFunnel"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h3>أفضل خطة حقيقية مقابل أفضل خطة بالحظ</h3><p>كل نقطة رمادية هي أفضل خطة وُجدت في سوق مخلوط. الدرجة هي أضعف نتيجتي الفترتين (t).</p></div>
+          <div class="figure" dir="ltr" id="dBest"></div>
+          <div class="verdict" id="dFacVerdict"></div>
+        </section>
+      </div>
+      <section class="card">
+        <div class="card-head"><h3>أقوى الخطط</h3><div class="seg" role="group" aria-label="الترتيب" id="dTopSeg"><button type="button" data-t="top" aria-pressed="true">الأقوى في فترة البحث</button><button type="button" data-t="joint" aria-pressed="false">الأقوى في الفترتين</button></div></div>
+        <div class="tbl-wrap"><table id="dTop"><thead><tr><th>المؤشر</th><th>الخطة</th><th>البحث: ربح / صفقة</th><th>t</th><th>التأكيد: ربح / صفقة</th><th>t</th><th>الحكم</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="muted small">الأرباح بالنقاط بعد التكلفة المختارة. «البحث» أول 60% من التاريخ، و«التأكيد» آخر 40% لم تُستخدم في الاختيار. زر «سجّل» يرسل الخطة إلى السجل الورقي لاختبارها على المستقبل.</p>
+      </section>
+
+      <div class="section-title"><h2>كم يجب أن تكون الإشارة قوية لتربح؟</h2><p>عمولة Deriv الحقيقية تحدد الحد الأدنى. إذا كانت أي إشارة أضعف من «الرفع المطلوب»، يخسر الصياد حتى لو كانت الإشارة صحيحة.</p></div>
+      <section class="card">
+        <div class="tbl-wrap"><table id="dNeed"><thead><tr><th>المؤشر</th><th>العمولة (نقطة)</th><th>أفق الصيد K</th><th>ربح الاصطياد</th><th>خسارة الانتظار</th><th>احتمال الاصطياد الفعلي</th><th>الاحتمال المطلوب للتعادل</th><th>الرفع المطلوب</th></tr></thead><tbody></tbody></table></div>
+        <p class="muted small" id="dNeedNote"></p>
+      </section>
+      <section class="card"><div class="card-head"><h3>سجل عمليات البحث</h3><p>كلما تراكم تاريخ أطول على جهازك زادت حساسية المحرك.</p></div>
+        <div class="tbl-wrap"><table id="dLog"><thead><tr><th>الوقت</th><th>التكات</th><th>الانفجارات</th><th>AUC</th><th>z</th><th>p المصنع</th></tr></thead><tbody></tbody></table></div></section>
+    </div>
   </section>
 
   <!-- ===================== ANALYSIS ===================== -->
