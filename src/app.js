@@ -40,7 +40,7 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 /* ---------------- state ---------------- */
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
-  kIdx:HUNT_KS.indexOf(100), cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
+  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
   alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
@@ -48,7 +48,7 @@ function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,ve
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','realCost','deepAuto','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -177,7 +177,7 @@ function flush(){
     if(dirty.tape){ renderTape(); dirty.tape=false; } if(now-lastStrip>1000){ renderStrip(); lastStrip=now; } }
   else dirty.scan.clear();
   if(S.view==='analysis'){ if(dirty.chart){ renderChart(true); dirty.chart=false; } if(dirty.kpi){ renderKpis(); dirty.kpi=false; } if(dirty.heavy){ renderHeavy(); dirty.heavy=false; } }
-  if(S.view==='hunt' && (dirty.hunt||dirty.cmp)){ renderHuntGrid(); dirty.hunt=false; dirty.cmp=false; renderHuntStatus(); }
+  if(S.view==='hunt' && (dirty.hunt||dirty.cmp)){ renderPatient(); renderHuntGrid(); dirty.hunt=false; dirty.cmp=false; renderHuntStatus(); }
   if(S.view==='lab' && dirty.heavy){ renderLabStatus(); dirty.heavy=false; }
 }
 
@@ -1019,6 +1019,28 @@ function renderHuntGrid(){
     g2+=`<text x="${W-R}" y="${H-5}" text-anchor="end" class="ar">أقصى انتظار K (تك)</text>`;
     $('pcFig').innerHTML=svgWrap(W,H,g2,'احتمال الاصطياد'); }
 }
+/* ---------------- patient hunter: one long wait instead of many short trades ----------------
+   Waiting T = -N ln(1-p) ticks catches a memoryless spike with probability p. The bleed over T is known in advance,
+   so the largest multiplier that is not stopped out before T is too. Deriv stops out at 90,80,70,60,50% of the stake
+   for its five multiplier steps, lowest step first. The game is fair before commission, so the expected result is minus the commission. */
+const fmtWait=t=>t<5400?`${Math.round(t/60)} دقيقة`:`${fmt(t/3600,1)} ساعة`;
+function patientPlan(sym,p,stake){
+  const N=nominal(sym), st=stores.get(sym), A=st&&st.A, px=st&&st.P.length?st.P[st.P.length-1]:NaN, pc=Costs.pctOf(sym), mult=Costs.multOf(sym);
+  // average spike = bleed per tick x N in a fair game; far steadier than averaging the few spikes in the sample
+  const J=A&&!A.insufficient&&fin(A.mu)&&fin(px)?Math.abs(A.mu)*N/px:NaN;
+  if(!fin(pc)||!mult||!fin(J)) return null;
+  const T=Math.ceil(-N*Math.log(1-p)), drop=Math.abs(A.mu)*T/px; let M=0;
+  mult.forEach((m,i)=>{ if(m*(drop+pc)<.9-.1*i&&m>M) M=m; });
+  return {sym,T,M,fee:pc*M*stake,miss:(drop+pc)*M*stake,gain:J*M*stake,share:pc/J,scalp:pc/(J*60/N)};
+}
+function renderPatient(){
+  const p=S.pwP, stake=S.pwStake, L=S.symbols.map(s=>patientPlan(s,p,stake)).filter(Boolean).sort((a,b)=>a.share-b.share), el=$('pwTable').tBodies[0];
+  document.querySelectorAll('#pwSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===p)));
+  if(!L.length){ el.innerHTML=`<tr><td colspan="8" class="muted">${S.mode==='live'?'بانتظار عمولة Deriv وبيانات المؤشرات…':'تحتاج هذه الخطة إلى عمولة Deriv الحقيقية، وهي متاحة عند الاتصال المباشر فقط.'}</td></tr>`; $('pwSub').textContent=''; return; }
+  const usd=(v,sg='')=>`<bdi dir="ltr">${sg}$${fmt(v,2)}</bdi>`;
+  el.innerHTML=L.map((r,i)=>`<tr><td>${esc(prettySym(r.sym))}${i?'':' <span class="tagp hot">الأرخص</span>'}</td><td>${fmtWait(r.T)}</td>${r.M?`<td class="n">×${r.M}</td><td class="n pos">${usd(r.gain,'+')}</td><td class="n neg">${usd(r.miss,'−')}</td><td class="n neg">${usd(r.fee,'−')}</td>`:'<td colspan="4" class="muted">لا مضاعف يصمد هذه المدة</td>'}<td class="n">${pct(r.share/p,0)}</td><td class="n muted">${pct(r.scalp,0)}</td></tr>`).join('');
+  $('pwSub').textContent=`رهان ${fmt(stake,2)} دولار · احتمال الاصطياد ${pct(p,0)}`;
+}
 function renderCmp(o){
   o=o||huntOpts();
   $('cmpSub').textContent=`أقصى انتظار ${fmtInt(o.K)} تك · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${S.realCost&&Costs.known()?'بعد عمولة Deriv الحقيقية لكل مؤشر':`تكلفة ${o.cost} نقطة`}. مرتبة حسب القيمة المتوقعة.`;
@@ -1207,7 +1229,8 @@ const Costs=(()=>{
     busy=false; fillCosts(); refreshStats(); if(S.view==='hunt'){ dirty.cmp=true; schedule(); } if(Deep.res&&S.view==='deep') renderDeep();
   }
   const pts=sym=>{ const c=map[sym], st=stores.get(sym); return S.mode==='live'&&c&&c.pct>=0&&st&&st.P.length?c.pct*st.P[st.P.length-1]:NaN; };
-  return {load,pts,none:sym=>!!(map[sym]&&map[sym].none),known:()=>S.symbols.filter(s=>fin(pts(s))).length};
+  const pctOf=sym=>S.mode==='live'&&map[sym]&&map[sym].pct>=0?map[sym].pct:NaN, multOf=sym=>S.mode==='live'&&map[sym]&&map[sym].mult||null;
+  return {load,pts,pctOf,multOf,none:sym=>!!(map[sym]&&map[sym].none),known:()=>S.symbols.filter(s=>fin(pts(s))).length};
 })();
 /* cost used on the board: the real commission where Deriv offers a contract, otherwise the manual figure */
 function costOf(sym){ if(S.realCost){ const c=Costs.pts(sym); if(fin(c)) return c; } return S.cost; }
@@ -1398,6 +1421,9 @@ $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); })
 $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
+$('pwSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.pwP=+b.dataset.p; save(); renderPatient(); } });
+if(![.8,.9,.95].includes(S.pwP)) S.pwP=.95; if(!(S.pwStake>=1)) S.pwStake=10;
+$('pwStake').value=S.pwStake; $('pwStake').addEventListener('input',e=>{ const v=+e.target.value; if(v>=1&&v<=1000){ S.pwStake=v; save(); renderPatient(); } });
 $('realCost').checked=S.realCost; $('realCost').addEventListener('change',e=>{ S.realCost=e.target.checked; save(); fillCosts(); refreshStats(); dirty.cmp=true; });
 $('dRun').addEventListener('click',()=>{ Deep.forced=true; runDeep(); }); $('dAuto').checked=!!S.deepAuto; $('dAuto').addEventListener('change',e=>{ S.deepAuto=e.target.checked; save(); });
 $('jSym').addEventListener('change',fillCosts);

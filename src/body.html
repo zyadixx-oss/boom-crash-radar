@@ -149,6 +149,12 @@
       <section class="card"><div class="card-head"><h3>سجل عمليات البحث</h3><p>كلما تراكم تاريخ أطول على جهازك زادت حساسية المحرك.</p></div>
         <div class="tbl-wrap"><table id="dLog"><thead><tr><th>الوقت</th><th>التكات</th><th>الانفجارات</th><th>AUC</th><th>z</th><th>p المصنع</th></tr></thead><tbody></tbody></table></div></section>
     </div>
+    <section class="card" id="schools">
+      <div class="card-head"><h3>هل تتنبأ مدارس التحليل بالانفجار؟</h3><p>اختبار ثابت أُجري في 21 ديسمبر 2026 على 83 يوماً من شموع الدقيقة للمؤشرات العشرة</p></div>
+      <p>843 قاعدة على نحو 117 ألف دقيقة فيها انفجار: هل يزيد احتمال الانفجار في الدقيقة التالية؟ اختيرت أقوى قاعدة من كل مدرسة في أول 60% من التاريخ، ثم قيست على آخر 40%. لم تصمد أي منها.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>المدرسة</th><th>القواعد</th><th>أقوى قاعدة: تغيّر الاحتمال في البحث</th><th>القاعدة نفسها في التأكيد</th></tr></thead><tbody><tr><td>المؤشرات الكلاسيكية: RSI وStochastic وCCI وMACD وADX وROC</td><td class="n">143</td><td class="n"><bdi dir="ltr">+2.4%</bdi></td><td class="n"><bdi dir="ltr">−1.2%</bdi></td></tr><tr><td>المتوسطات وبولنجر وإيشيموكو وATR</td><td class="n">190</td><td class="n"><bdi dir="ltr">+3.6%</bdi></td><td class="n"><bdi dir="ltr">−0.4%</bdi></td></tr><tr><td>الدعم والمقاومة والبيفوت وقمم اليوم وقيعانه</td><td class="n">126</td><td class="n"><bdi dir="ltr">+2.9%</bdi></td><td class="n"><bdi dir="ltr">+0.2%</bdi></td></tr><tr><td>فيبوناتشي</td><td class="n">80</td><td class="n"><bdi dir="ltr">+2.8%</bdi></td><td class="n"><bdi dir="ltr">−1.2%</bdi></td></tr><tr><td>السيولة والبنية السعرية (SMC)</td><td class="n">32</td><td class="n"><bdi dir="ltr">+2.1%</bdi></td><td class="n"><bdi dir="ltr">−2.4%</bdi></td></tr><tr><td>طول موجة إليوت ودورة Gann 144</td><td class="n">20</td><td class="n"><bdi dir="ltr">+1.8%</bdi></td><td class="n"><bdi dir="ltr">−2.8%</bdi></td></tr><tr><td>شكل الشمعة وسرعة النزيف</td><td class="n">34</td><td class="n"><bdi dir="ltr">+1.4%</bdi></td><td class="n"><bdi dir="ltr">−0.1%</bdi></td></tr><tr><td>الوقت: الدقيقة والساعة واليوم والجلسة</td><td class="n">100</td><td class="n"><bdi dir="ltr">+4.4%</bdi></td><td class="n"><bdi dir="ltr">+0.8%</bdi></td></tr><tr><td>الأرقام المستديرة وآخر رقم</td><td class="n">30</td><td class="n"><bdi dir="ltr">+1.5%</bdi></td><td class="n"><bdi dir="ltr">+1.2%</bdi></td></tr><tr><td>الانتظار وعدد الانفجارات السابقة وحجمها</td><td class="n">66</td><td class="n"><bdi dir="ltr">+3.1%</bdi></td><td class="n"><bdi dir="ltr">+0.7%</bdi></td></tr><tr><td>انفجارات المؤشرات الأخرى</td><td class="n">22</td><td class="n"><bdi dir="ltr">+1.2%</bdi></td><td class="n"><bdi dir="ltr">−1.4%</bdi></td></tr></tbody></table></div>
+      <p class="muted small">أقوى نتيجة بين كل القواعد (z = 3.34) تظهر مثلها أو أقوى منها في نحو 41% من الأسواق المخلوطة عشوائياً. ونموذج تعلم آلي يجمع المقاييس كلها وصل إلى AUC 0.503، بينما كشف بوضوح إشارة مزروعة ترفع الاحتمال 10% فقط (z = 6.1). صفقة مدتها دقيقة تحتاج إلى مضاعفة الاحتمال تقريباً أو أكثر حتى تغطي العمولة.</p>
+    </section>
   </section>
 
   <!-- ===================== ANALYSIS ===================== -->
@@ -264,6 +270,16 @@
   <!-- ===================== HUNT ===================== -->
   <section class="view" id="view-hunt" hidden>
     <div class="section-title"><h2>مخطط الصيد</h2><p>صمّم خطة الصيد ثم احسب نتيجتها على كل لحظة دخول ممكنة في التاريخ: افتح صفقة في اتجاه الانفجار، وانتظر حتى K تك، واخرج عند الانفجار أو عند انتهاء المدة أو عند وقف الخسارة. بعدها محاكاة مونت كارلو لجلسة كاملة من الصفقات، مع حساب احتمال خسارة الميزانية.</p></div>
+    <section class="card" id="patient">
+      <div class="card-head"><h3>الصياد الصبور</h3><p id="pwSub"></p></div>
+      <p>لا يتنبأ بموعد الانفجار، بل يبقيك في السوق حتى يأتي: صفقة واحدة مع اتجاه الانفجار، بمضاعف يتحمل النزيف طوال المدة، والخروج عند أول انفجار أو عند انتهاء المدة.</p>
+      <div class="lab-form">
+        <div class="ctl"><label>احتمال اصطياد الانفجار</label><div class="seg" role="group" aria-label="احتمال الاصطياد" id="pwSeg"><button type="button" data-p="0.8" aria-pressed="false">80%</button><button type="button" data-p="0.9" aria-pressed="false">90%</button><button type="button" data-p="0.95" aria-pressed="true">95%</button></div></div>
+        <div class="ctl"><label for="pwStake">الرهان ($)</label><input id="pwStake" type="number" min="1" max="1000" step="1" value="10"></div>
+      </div>
+      <div class="tbl-wrap"><table id="pwTable"><thead><tr><th>المؤشر</th><th>انتظر حتى</th><th>أكبر مضاعف آمن</th><th>متوسط الانفجار</th><th>إن لم ينفجر</th><th>المتوقع للصفقة</th><th>تكلفة الانفجار الواحد</th><th>بصفقات دقيقة واحدة</th></tr></thead><tbody></tbody></table></div>
+      <p class="muted small"><strong>المتوقع للصفقة سالب ويساوي العمولة.</strong> اصطياد الانفجار لا يعني الربح: نحو نصف الصفقات فقط ينتهي رابحاً، لأن النزيف أثناء الانتظار يأكل الانفجارات الصغيرة. في اختبار على 83 يوماً من شموع الدقيقة (نحو 125 ألف صفقة) اصطادت خطة 95% الانفجار في 94–95% من الصفقات بلا أي تصفية، وكان متوسط النتيجة خسارة تقارب العمولة. آخر عمودين: العمولة المدفوعة لكل انفجار تصطاده، كنسبة من متوسط حجم الانفجار. فوق 100% تدفع عمولة أكثر مما تصطاد.</p>
+    </section>
     <section class="card">
       <div class="lab-form">
         <div class="ctl"><label for="huntSym">المؤشر</label><select id="huntSym"></select></div>
