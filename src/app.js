@@ -516,7 +516,7 @@ function renderRowStats(st,R){
   f.mem.innerHTML=m?`<span class="tagp ${m.cls}" title="خطر الانتظار الطويل ÷ القصير ×${fmt(m.ratio,2)} · p=${fmtP(m.p)} · بعد التصحيح q=${fmtP(m.q)}">${m.txt}</span>`:'<span class="tagp">—</span>';
   f.n.innerHTML=`${fmtInt(A.ev.length)} <span class="muted">· ${shortNum(A.n,0)}</span>`;
 }
-const cntIdx=n=>n>=3&&n<=10?`${n} مؤشرات`:`${n} مؤشراً`;
+const cntIdx=n=>n===1?'مؤشر واحد':n===2?'مؤشران':n>=3&&n<=10?`${n} مؤشرات`:`${n} مؤشراً`;
 function fmtP(p){ return !fin(p)?'—':p<0.001?'<0.001':p.toFixed(3); }
 function drawSpark(cv,st){
   const dpr=window.devicePixelRatio||1, w=cv.clientWidth||110, h=cv.clientHeight||26;
@@ -1030,15 +1030,38 @@ function patientPlan(sym,p,stake){
   const J=A&&!A.insufficient&&fin(A.mu)&&fin(px)?Math.abs(A.mu)*N/px:NaN;
   if(!fin(pc)||!mult||!fin(J)) return null;
   const T=Math.ceil(-N*Math.log(1-p)), drop=Math.abs(A.mu)*T/px; let M=0;
-  mult.forEach((m,i)=>{ if(m*(drop+pc)<.9-.1*i&&m>M) M=m; });
-  return {sym,T,M,fee:pc*M*stake,miss:(drop+pc)*M*stake,gain:J*M*stake,share:pc/J,scalp:pc/(J*60/N)};
+  let so=0; mult.forEach((m,i)=>{ if(m*(drop+pc)<.9-.1*i&&m>M){ M=m; so=.9-.1*i; } });
+  return {sym,T,M,so,pc,px,J,fee:pc*M*stake,miss:(drop+pc)*M*stake,gain:J*M*stake,share:pc/J,scalp:pc/(J*60/N)};
+}
+const pwActive=(r,p,stake)=>J.plans.some(q=>!q.stopped&&q.pw&&q.sym===r.sym&&q.pw.p===p&&q.pw.M===r.M&&q.pw.stake===stake);
+/* forward-test the patient plan: always in, out at the spike, at time T, or at Deriv's stop-out level */
+const pwQueue=new Map(); // requested before the index finished loading: recorded as soon as it is ready
+function recordPatient(syms,p=S.pwP,stake=S.pwStake,retry=false){
+  if(S.mode!=='live'){ toast('السجل الورقي يعمل على بيانات Deriv الحية فقط، لا على المحاكاة'); return; }
+  let added=0, had=0, wait=0;
+  for(const sym of syms){
+    const st=stores.get(sym), r=patientPlan(sym,p,stake);
+    if(!r||!st.A||st.A.insufficient||!st.ready){ wait++; pwQueue.set(sym,{p,stake}); continue; }
+    pwQueue.delete(sym); if(!r.M) continue;
+    if(pwActive(r,p,stake)){ had++; continue; }
+    const now=st.T[st.T.length-1], plan={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sym,dir:'spike',rule:'always',K:r.T,stop:+((r.so/r.M-r.pc)*r.px).toFixed(5),cost:r.pc*r.px,
+      createdAt:now,stopped:false,trades:[],agg:aggOf([]),voids:0,state:null,lastT:now,pw:{p,M:r.M,stake,usd:r.M*stake/r.px}};
+    const h=planRun(st,plan,1,st.P.length,null), ha=aggOf(h.trades);
+    // expected result is known (minus the commission); past trades only supply the spread and the win rate
+    plan.hist={n:ha.n,mean:-plan.cost,sd:ha.n>=20?ha.sd:1.22*r.J*r.px,win:ha.n?ha.wins/ha.n:NaN,from:st.T[0],to:now,theory:true};
+    J.plans.unshift(plan); added++;
+  }
+  if(added){ jSave(); if(S.view==='journal') renderJournal(); }
+  if(retry&&!added) return;
+  renderPatient();
+  toast([added?`بدأ التسجيل الورقي على ${added===1?'مؤشر واحد':added===2?'مؤشرين':cntIdx(added)}. تابعه في «السجل الورقي»`:'',had?`${had} مسجّل من قبل`:'',wait&&!retry?`${cntIdx(wait)} قيد التحميل، يبدأ تسجيلها تلقائياً عند اكتماله`:''].filter(Boolean).join(' · ')||'لا مضاعف يصمد هذه المدة');
 }
 function renderPatient(){
   const p=S.pwP, stake=S.pwStake, L=S.symbols.map(s=>patientPlan(s,p,stake)).filter(Boolean).sort((a,b)=>a.share-b.share), el=$('pwTable').tBodies[0];
   document.querySelectorAll('#pwSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===p)));
-  if(!L.length){ el.innerHTML=`<tr><td colspan="8" class="muted">${S.mode==='live'?'بانتظار عمولة Deriv وبيانات المؤشرات…':'تحتاج هذه الخطة إلى عمولة Deriv الحقيقية، وهي متاحة عند الاتصال المباشر فقط.'}</td></tr>`; $('pwSub').textContent=''; return; }
+  if(!L.length){ el.innerHTML=`<tr><td colspan="9" class="muted">${S.mode==='live'?'بانتظار عمولة Deriv وبيانات المؤشرات…':'تحتاج هذه الخطة إلى عمولة Deriv الحقيقية، وهي متاحة عند الاتصال المباشر فقط.'}</td></tr>`; $('pwSub').textContent=''; return; }
   const usd=(v,sg='')=>`<bdi dir="ltr">${sg}$${fmt(v,2)}</bdi>`;
-  el.innerHTML=L.map((r,i)=>`<tr><td>${esc(prettySym(r.sym))}${i?'':' <span class="tagp hot">الأرخص</span>'}</td><td>${fmtWait(r.T)}</td>${r.M?`<td class="n">×${r.M}</td><td class="n pos">${usd(r.gain,'+')}</td><td class="n neg">${usd(r.miss,'−')}</td><td class="n neg">${usd(r.fee,'−')}</td>`:'<td colspan="4" class="muted">لا مضاعف يصمد هذه المدة</td>'}<td class="n">${pct(r.share/p,0)}</td><td class="n muted">${pct(r.scalp,0)}</td></tr>`).join('');
+  el.innerHTML=L.map((r,i)=>`<tr><td>${esc(prettySym(r.sym))}${i?'':' <span class="tagp hot">الأرخص</span>'}</td><td>${fmtWait(r.T)}</td>${r.M?`<td class="n">×${r.M}</td><td class="n pos">${usd(r.gain,'+')}</td><td class="n neg">${usd(r.miss,'−')}</td><td class="n neg">${usd(r.fee,'−')}</td>`:'<td colspan="4" class="muted">لا مضاعف يصمد هذه المدة</td>'}<td class="n">${pct(r.share/p,0)}</td><td class="n muted">${pct(r.scalp,0)}</td><td>${r.M?(pwActive(r,p,stake)?'<span class="tagp pos">يُسجَّل</span>':pwQueue.has(r.sym)?'<span class="tagp">ينتظر التحميل</span>':`<button type="button" class="btn" data-pw="${esc(r.sym)}">سجّل</button>`):''}</td></tr>`).join('');
   $('pwSub').textContent=`رهان ${fmt(stake,2)} دولار · احتمال الاصطياد ${pct(p,0)}`;
 }
 function renderCmp(o){
@@ -1133,7 +1156,7 @@ function planRun(st,plan,from,to,state){
   }
   return {trades,voids,open:open?{t0:open.t0,ep:open.ep,held:(to-1)-open.ei}:null,lastT:to>0?T[to-1]:0};
 }
-function aggOf(trades){ let n=0,s=0,s2=0,w=0; for(const t of trades){ n++; s+=t.pnl; s2+=t.pnl*t.pnl; if(t.pnl>0) w++; } const mean=n?s/n:NaN; return {n,sum:s,sum2:s2,wins:w,mean,sd:n>1?Math.sqrt(Math.max(0,(s2-n*mean*mean)/(n-1))):NaN}; }
+function aggOf(trades){ let n=0,s=0,s2=0,w=0,hits=0; for(const t of trades){ n++; if(t.why==='spike') hits++; s+=t.pnl; s2+=t.pnl*t.pnl; if(t.pnl>0) w++; } const mean=n?s/n:NaN; return {n,sum:s,sum2:s2,wins:w,hits,mean,sd:n>1?Math.sqrt(Math.max(0,(s2-n*mean*mean)/(n-1))):NaN}; }
 function addPlan(){
   if(S.mode!=='live'){ toast('السجل الورقي يعمل على بيانات Deriv الحية فقط، لا على المحاكاة'); return; }
   const sym=$('jSym').value, st=stores.get(sym);
@@ -1153,15 +1176,26 @@ function stepJournal(){
     let from=lowerBound(st.T,plan.lastT+1), state=plan.state;
     if(from===0 && st.T[0]>plan.lastT+GAP_S){ state=null; plan.voids+=plan.state&&plan.state.open?1:0; } // ticks were lost for longer than the API keeps
     const r=planRun(st,plan,Math.max(1,from),n,state);
-    if(r.trades.length){ plan.trades=plan.trades.concat(r.trades); const a=plan.agg; r.trades.forEach(t=>{ a.n++; a.sum+=t.pnl; a.sum2+=t.pnl*t.pnl; if(t.pnl>0) a.wins++; }); a.mean=a.sum/a.n; a.sd=a.n>1?Math.sqrt(Math.max(0,(a.sum2-a.n*a.mean*a.mean)/(a.n-1))):NaN;
+    if(r.trades.length){ plan.trades=plan.trades.concat(r.trades); const a=plan.agg; r.trades.forEach(t=>{ a.n++; if(t.why==='spike') a.hits=(a.hits||0)+1; if(t.why==='stop') a.stops=(a.stops||0)+1; a.sum+=t.pnl; a.sum2+=t.pnl*t.pnl; if(t.pnl>0) a.wins++; }); a.mean=a.sum/a.n; a.sd=a.n>1?Math.sqrt(Math.max(0,(a.sum2-a.n*a.mean*a.mean)/(a.n-1))):NaN;
       if(plan.trades.length>3000){ const cut=plan.trades.length-3000; plan.cumBefore=(plan.cumBefore||0)+plan.trades.slice(0,cut).reduce((x,t)=>x+t.pnl,0); plan.trades=plan.trades.slice(cut); } }
     plan.voids+=r.voids; plan.state={open:r.open}; plan.lastT=r.lastT; changed=true;
   }
   if(changed){ jSave(); if(S.view==='journal') renderJournal(); }
 }
 setInterval(stepJournal,4000);
+setInterval(()=>{ if(S.mode==='live') for(const [sym,o] of [...pwQueue]) recordPatient([sym],o.p,o.stake,true); },4000);
+const usdS=(v,sg)=>fin(v)?`\u2066${v<0?'−':sg?'+':''}$${fmt(Math.abs(v),2)}\u2069`:'—';
 function jVerdict(p){
   const a=p.agg, h=p.hist;
+  if(p.pw){
+    const f=p.pw.usd, need=Math.ceil((2*h.sd/p.cost)**2), z=(a.mean-h.mean)/(a.sd/Math.sqrt(a.n)), days=need*(nominal(p.sym)*p.pw.p)/86400;
+    const tail=`لتمييز خسارة العمولة عن الحظ تحتاج نحو ${fmtInt(need)} صفقة (${fmt(days,days<10?1:0)} يوم تسجيل متواصل). الربح قبل ذلك قد يكون حظاً.`;
+    if(a.n<15||!fin(z)) return {cls:'none',t:`يجمع الصفقات: ${a.n} حتى الآن`,b:`الموعود: اصطياد الانفجار في ${pct(p.pw.p,0)} من الصفقات، وخسارة ${usdS(p.cost*f)} للصفقة في المتوسط. ${tail}`};
+    const cmp=`${usdS(a.mean*f,1)} للصفقة مقابل ${usdS(h.mean*f,1)} متوقعة`;
+    if(z<=-2) return {cls:'neg',t:`أسوأ من الحساب: ${cmp}`,b:`z = ${fmt(z,2)} على ${fmtInt(a.n)} صفقة. ${tail}`};
+    if(z>=2) return {cls:'edge',t:`أفضل من الحساب: ${cmp}`,b:`z = ${fmt(z,2)} على ${fmtInt(a.n)} صفقة. ${tail}`};
+    return {cls:'none',t:`مطابق للحساب: ${cmp}`,b:`z = ${fmt(z,2)} على ${fmtInt(a.n)} صفقة. ${tail}`};
+  }
   if(a.n<15) return {cls:'none',t:`يجمع الصفقات: ${a.n} حتى الآن`,b:`يحتاج 15 صفقة على الأقل قبل أي حكم، والأفضل 50 أو أكثر. التاريخ توقّع ${signed(h.mean,3)} نقطة للصفقة.`};
   const se=Math.sqrt((a.sd*a.sd)/a.n+(h.n>1?(h.sd*h.sd)/h.n:0)), z=(a.mean-h.mean)/se, z0=a.mean/(a.sd/Math.sqrt(a.n));
   const vs0=fin(z0)?(Math.abs(z0)>=2?(z0>0?'والربح الفعلي فوق الصفر بدلالة إحصائية':'والخسارة الفعلية دون الصفر بدلالة إحصائية'):'والنتيجة الفعلية لا تختلف عن الصفر بعد'):'';
@@ -1172,8 +1206,8 @@ function jVerdict(p){
 }
 function jChart(p){
   const tr=p.trades; if(tr.length<2) return '<p class="empty">يظهر المنحنى بعد صفقتين.</p>';
-  const W=1100,H=230,L=46,R=10,T=10,B=26, base=p.cumBefore||0, off=p.agg.n-tr.length, cum=[base]; tr.forEach(t=>cum.push(cum[cum.length-1]+t.pnl));
-  const n=cum.length-1, h=p.hist, exp=k=>base+h.mean*k, band=k=>2*(h.sd||0)*Math.sqrt(k);
+  const W=1100,H=230,L=46,R=10,T=10,B=26, f=p.pw?p.pw.usd:1, base=(p.cumBefore||0)*f, off=p.agg.n-tr.length, cum=[base]; tr.forEach(t=>cum.push(cum[cum.length-1]+t.pnl*f));
+  const n=cum.length-1, h=p.hist, exp=k=>base+h.mean*f*k, band=k=>2*(h.sd||0)*f*Math.sqrt(k);
   const vals=cum.concat([exp(n)+band(n),exp(n)-band(n),0]), mn=Math.min(...vals), mx=Math.max(...vals), pad=(mx-mn)*0.06||1, xs=sc(0,n,L,W-R), ys=sc(mn-pad,mx+pad,H-B,T);
   let g=yAxis(ys,ticks(mn-pad,mx+pad,4),L,R,W,v=>shortNum(v,1));
   const steps=Math.min(n,120), ks=Array.from({length:steps+1},(_,i)=>Math.round(i*n/steps));
@@ -1182,7 +1216,7 @@ function jChart(p){
   g+=`<polyline class="ln muted" style="stroke-dasharray:5 4" points="${xs(0)},${ys(exp(0))} ${xs(n)},${ys(exp(n))}"/>`;
   g+=`<polyline class="ln zone" points="${cum.map((v,k)=>`${xs(k)},${ys(v)}`).join(' ')}"/>`;
   [0,Math.floor(n/2),n].forEach(k=>g+=`<text x="${xs(k)}" y="${H-B+14}" text-anchor="middle">${k+off}</text>`);
-  for(let k=1;k<=n;k+=Math.max(1,Math.floor(n/40))) g+=`<rect x="${xs(k)-5}" y="${T}" width="10" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`الصفقة ${k+off} · ${hhmmss(tr[k-1].t1)}\nنتيجتها ${signed(tr[k-1].pnl,3)} (${{spike:'انفجار',stop:'وقف',time:'انتهاء المدة'}[tr[k-1].why]})\nالتراكمي ${signed(cum[k],2)} · المتوقع ${signed(exp(k),2)}`)}"/>`;
+  for(let k=1;k<=n;k+=Math.max(1,Math.floor(n/40))) g+=`<rect x="${xs(k)-5}" y="${T}" width="10" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`الصفقة ${k+off} · ${hhmmss(tr[k-1].t1)}\nنتيجتها ${signed(tr[k-1].pnl*f,p.pw?2:3)}${p.pw?' دولار':''} (${{spike:'انفجار',stop:p.pw?'تصفية':'وقف',time:'انتهاء المدة'}[tr[k-1].why]})\nالتراكمي ${signed(cum[k],2)} · المتوقع ${signed(exp(k),2)}`)}"/>`;
   return svgWrap(W,H,g,'الربح التراكمي مقابل المتوقع');
 }
 function renderJournal(){
@@ -1193,15 +1227,17 @@ function renderJournal(){
   for(const p of J.plans){
     const v=jVerdict(p), a=p.agg, h=p.hist, st=stores.get(p.sym), o=p.state&&p.state.open;
     let openVal='—', openSub=p.stopped?'الخطة متوقفة':EXCLUDED.test(p.sym)?'توقفت: حُذف المؤشر من الموقع':'لا صفقة مفتوحة';
-    if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); openVal=signed(dirT*(st.P[st.P.length-1]-o.ep),2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
+    if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); const g=dirT*(st.P[st.P.length-1]-o.ep); openVal=p.pw?usdS((g-p.cost)*p.pw.usd,1):signed(g,2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
     const sec=document.createElement('section'); sec.className='card'; sec.dataset.plan=p.id;
     const k=[['صفقات منذ البدء',`${fmtInt(a.n)}${p.voids?` · ${p.voids} أُلغيت لفجوة`:''}`],['الربح التراكمي',signed(a.sum+(0),2)],['متوسط الصفقة: فعلي · متوقع',`${signed(a.mean,3)} · ${signed(h.mean,3)}`],['نسبة الربح: فعلي · متوقع',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(h.win,0)}`],['الصفقة الحالية',openVal,openSub]];
-    sec.innerHTML=`<div class="card-head"><h3>${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(ruleName(p))}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${fmt(p.cost,p.cost?3:0)}</h3>
-      <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · التوقع من ${fmtInt(h.n)} صفقة تاريخية</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
+    if(p.pw) k.splice(0,4,['صفقات منذ البدء',`${fmtInt(a.n)}`,p.voids?`${p.voids} أُلغيت لفجوة`:''],['اصطاد الانفجار: فعلي · موعود',`${pct(a.n?(a.hits||0)/a.n:NaN,0)} · ${pct(p.pw.p,0)}`,`تصفيات: ${a.stops||0}`],['الرصيد التراكمي',usdS(a.sum*p.pw.usd,1)],['متوسط الصفقة: فعلي · متوقع',`${usdS(a.mean*p.pw.usd,1)} · ${usdS(h.mean*p.pw.usd,1)}`]);
+    const head=p.pw?`${esc(prettySym(p.sym))} · الصياد الصبور ${pct(p.pw.p,0)} · ×${p.pw.M} · رهان ${usdS(p.pw.stake)} · انتظار حتى ${fmtWait(p.K)}`:'';
+    sec.innerHTML=`<div class="card-head"><h3>${head||`${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(ruleName(p))}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${fmt(p.cost,p.cost?3:0)}`}</h3>
+      <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · ${p.pw?'المتوقع: خسارة العمولة':`التوقع من ${fmtInt(h.n)} صفقة تاريخية`}</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
       <div class="verdict" data-v="${v.cls}">${v.cls==='edge'?ICON_EDGE:ICON_OK}<div><b>${esc(v.t)}</b><p>${esc(v.b)}</p></div></div>
       <section class="kpis">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val" style="font-size:1rem">${esc(x[1])}</span>${x[2]?`<span class="sub">${esc(x[2])}</span>`:''}</div>`).join('')}</section>
       <div class="figure scroll" dir="ltr">${jChart(p)}</div>
-      <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الربح التراكمي الفعلي</span><span><i class="sw dash" style="border-color:var(--muted)"></i>ما توقعه التاريخ</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>نطاق ±2σ حول التوقع</span></div>`;
+      <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الربح التراكمي الفعلي</span><span><i class="sw dash" style="border-color:var(--muted)"></i>${p.pw?'المتوقع (العمولة)':'ما توقعه التاريخ'}</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>نطاق ±2σ حول التوقع</span></div>`;
     list.appendChild(sec);
   }
 }
@@ -1209,7 +1245,7 @@ function jAct(e){
   const b=e.target.closest('[data-plan] [data-act]'); if(!b) return false; const id=b.closest('[data-plan]').dataset.plan, i=J.plans.findIndex(p=>p.id===id); if(i<0) return true; const p=J.plans[i];
   if(b.dataset.act==='stop'){ p.stopped=true; }
   else if(b.dataset.act==='del'){ if(!confirm('حذف هذه الخطة وكل صفقاتها؟')) return true; J.plans.splice(i,1); }
-  else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks']; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
+  else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks'+(p.pw?',pnl_usd':'')]; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].concat(p.pw?[(t.pnl*p.pw.usd).toFixed(3)]:[]).join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
   jSave(); renderJournal(); return true;
 }
 
@@ -1421,6 +1457,8 @@ $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); })
 $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
+$('pwTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-pw]'); if(b) recordPatient([b.dataset.pw]); });
+$('pwAll').addEventListener('click',()=>recordPatient(S.symbols));
 $('pwSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.pwP=+b.dataset.p; save(); renderPatient(); } });
 if(![.8,.9,.95].includes(S.pwP)) S.pwP=.95; if(!(S.pwStake>=1)) S.pwStake=10;
 $('pwStake').value=S.pwStake; $('pwStake').addEventListener('input',e=>{ const v=+e.target.value; if(v>=1&&v<=1000){ S.pwStake=v; save(); renderPatient(); } });
