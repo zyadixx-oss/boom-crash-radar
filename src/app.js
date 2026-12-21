@@ -2,7 +2,9 @@
 'use strict';
 const E = BCEngine();
 const APP_ID = 1089;
-const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','BOOM200','BOOM150N','BOOM100','BOOM99','BOOM50','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N','CRASH200','CRASH150N','CRASH100','CRASH99','CRASH50'];
+/* Indices left out on purpose: Deriv offers no Multiplier contract on them, so they cannot be hunted at a known cost. */
+const EXCLUDED = /^(BOOM|CRASH)(200|100|99)N?$/i;
+const FALLBACK = ['BOOM1000','BOOM900','BOOM600','BOOM500','BOOM300N','BOOM150N','BOOM50','CRASH1000','CRASH900','CRASH600','CRASH500','CRASH300N','CRASH150N','CRASH50'];
 const SCAN_DEPTH = 10000, DEMO_DEPTH = 40000;
 const HUNT_KS = E.HUNT_KS;
 const SANDBOXED = (()=>{ try{ return window.self!==window.top; }catch(e){ return true; } })();
@@ -48,7 +50,7 @@ const cur = () => stores.get(S.symbol);
 
 const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
-function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
+function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
 /* ---------------- analysis runner (worker with main-thread fallback) ---------------- */
 const Runner = (()=>{
@@ -213,7 +215,7 @@ function tryEndpoint(list,i,gen){
     decided=true; clearTimeout(to); Live.ws=ws; Live.closing=false; Live.endpoint=ep.name;
     $('banner').hidden=true;
     const list2=((r&&r.active_symbols)||[]).map(x=>({sym:x.symbol||x.underlying_symbol,name:x.display_name||x.underlying_symbol_name||''}))
-      .filter(x=>x.sym && (/^(BOOM|CRASH)/i.test(x.sym) || /boom|crash/i.test(x.name)));
+      .filter(x=>x.sym && !EXCLUDED.test(x.sym) && (/^(BOOM|CRASH)/i.test(x.sym) || /boom|crash/i.test(x.name)));
     clearInterval(Live.pingT); Live.pingT=setInterval(()=>{ if(ws.readyState===1) ws.send('{"ping":1}'); },25000);
     ws.onclose=()=>{ clearInterval(Live.pingT); Live.pending.forEach(p=>p.rej(new Error('closed'))); Live.pending.clear();
       if(!Live.closing && Live.ws===ws){ setConn('connecting','انقطع الاتصال، جارٍ إعادة المحاولة…'); setTimeout(()=>{ if(!Live.closing) reconnect(); },3000); } };
@@ -465,10 +467,10 @@ function huntAt(A,K,cost,dir){
     : {ev:h.ev[k]-cost,lo:h.lo[k]-cost,hi:h.hi[k]-cost,pc:h.pCatch[k],pt:h.pTheo[k],win:h.winAvg[k],loss:h.lossAvg[k]};
   o.z=o.ev/h.se[k]; o.conf=fin(o.z)&&Math.abs(o.z)>=Z_CONF; return o;
 }
-// "confirmed" must survive picking the best of ~20 indices: two-sided Bonferroni at 5% / 20 -> |z| >= 3.02
-const Z_CONF=3.02;
+// "confirmed" must survive picking the best of 14 indices: two-sided Bonferroni at 5% / 14 -> |z| >= 2.92
+const Z_CONF=2.92;
 const edgeCls=x=>!x||!x.conf?'':x.z>0?'pos':'neg';
-const edgeTag=x=>!x?'':x.conf&&x.z>0?'<span class="tagp pos">رابحة مؤكدة</span>':x.conf?'<span class="tagp neg">خاسرة مؤكدة</span>':x.lo>0||x.hi<0?'<span class="tagp watch">لا تصمد مع 20 مؤشراً</span>':'<span class="tagp">لا تختلف عن الصفر</span>';
+const edgeTag=x=>!x?'':x.conf&&x.z>0?'<span class="tagp pos">رابحة مؤكدة</span>':x.conf?'<span class="tagp neg">خاسرة مؤكدة</span>':x.lo>0||x.hi<0?'<span class="tagp watch">لا تصمد مع 14 مؤشراً</span>':'<span class="tagp">لا تختلف عن الصفر</span>';
 function memState(sym){
   const t=PAT.map.get('hazard|'+sym); if(!t) return null;
   return {q:t.q,p:t.p,ratio:t.s.ratio,z:t.s.z,cls:t.q<0.05?'hot':t.p<0.05?'watch':'',txt:t.q<0.05?`ذاكرة ×${fmt(t.s.ratio,2)}`:t.p<0.05?'ضعيفة، لا تصمد':'بلا ذاكرة'};
@@ -575,7 +577,7 @@ function renderStrip(){
   let w=null; for(const st of an){ const L=st.live; if(L&&fin(L.tssPct)&&(!w||L.tssPct>w.live.tssPct)) w=st; }
   if(w){ $('sWait').textContent=`${prettySym(w.sym)} · ${pct(w.live.tssPct,0)}`; $('sWaitSub').textContent=`${fmtInt(w.live.tss)} تك · احتمال التك التالي ما زال ${pct(1/w.A.interval.mean,2)}`; }
   let b=null, bx=null; const tradable=S.realCost&&Costs.known()>0; for(const st of an){ if(tradable&&!fin(Costs.pts(st.sym))) continue; const x=huntAt(st.A,kNow(),costOf(st.sym)); if(x&&(!bx||x.ev>bx.ev)){ b=st; bx=x; } }
-  if(b){ $('sBest').innerHTML=`${esc(prettySym(b.sym))} · <span class="${edgeCls(bx)}">${signed(bx.ev,2)}</span>`; $('sBestSub').textContent=bx.conf&&bx.z>0?`مؤكدة بعد تصحيح 20 مؤشراً · z ${fmt(bx.z,1)}`:`غير مؤكدة · z ${fmt(bx.z,1)} أقل من ${Z_CONF} المطلوبة لأفضل 20`; }
+  if(b){ $('sBest').innerHTML=`${esc(prettySym(b.sym))} · <span class="${edgeCls(bx)}">${signed(bx.ev,2)}</span>`; $('sBestSub').textContent=bx.conf&&bx.z>0?`مؤكدة بعد تصحيح 14 مؤشراً · z ${fmt(bx.z,1)}`:`غير مؤكدة · z ${fmt(bx.z,1)} أقل من ${Z_CONF} المطلوبة لأفضل 14`; }
   const mems=an.map(st=>memState(st.sym)).filter(Boolean);
   $('sMem').textContent=`${mems.filter(m=>m.q<0.05).length} / ${mems.length}`; $('sMemSub').textContent=`ضعيفة قبل التصحيح: ${mems.filter(m=>m.p<0.05&&m.q>=0.05).length}`;
   const tk=loaded.reduce((a,s)=>a+s.P.length,0), sp=an.reduce((a,s)=>a+s.A.ev.length,0), old=Math.min(...loaded.map(s=>s.T[0]||Infinity));
@@ -946,8 +948,8 @@ function renderHunt(st,r,o,pv){
   if(r.insufficient){ $('huntEmpty').hidden=false; $('huntEmpty').textContent='لا توجد صفقات كافية لهذه الإعدادات.'; return; }
   $('huntEmpty').hidden=true;
   const s=r.session, cls=r.z>=Z_CONF?'edge':r.z<=-Z_CONF?'neg':false, weak=!cls&&(r.ci[0]>0||r.ci[1]<0);
-  const title=cls==='edge'?`الخطة رابحة على التاريخ حتى بعد تصحيح اختيار المؤشر: ${signed(r.mean,3)} نقطة للصفقة`:cls==='neg'?`الخطة خاسرة على التاريخ: ${signed(r.mean,3)} نقطة للصفقة`:weak?`نتيجة ${r.mean>0?'موجبة':'سالبة'} ضعيفة: ${signed(r.mean,3)} نقطة للصفقة، لا تصمد مع اختيار مؤشر من 20`:`الخطة لا تختلف عن التعادل: ${signed(r.mean,3)} نقطة للصفقة`;
-  const body=`${prettySym(st.sym)} · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · انتظار حتى ${fmtInt(o.K)} تك${o.stop>0?` · وقف ${o.stop} نقطة`:''} · تكلفة ${o.cost}. محسوبة على ${fmtInt(r.m)} لحظة دخول${r.stride>1?` (كل ${r.stride} تك)`:''}. نطاق الثقة 95% من ${signed(r.ci[0],3)} إلى ${signed(r.ci[1],3)} بإعادة معاينة دورات الانفجار، و z = ${fmt(r.z,2)} (المطلوب ${Z_CONF} لأن اختيار الأفضل من 20 مؤشراً يصنع «ميزة» بالصدفة). ${cls==='edge'?'أعد الحساب على عمق أكبر ومؤشرات أخرى قبل الاعتماد عليها.':'النتيجة داخل نطاق الحظ أو تحته.'}`;
+  const title=cls==='edge'?`الخطة رابحة على التاريخ حتى بعد تصحيح اختيار المؤشر: ${signed(r.mean,3)} نقطة للصفقة`:cls==='neg'?`الخطة خاسرة على التاريخ: ${signed(r.mean,3)} نقطة للصفقة`:weak?`نتيجة ${r.mean>0?'موجبة':'سالبة'} ضعيفة: ${signed(r.mean,3)} نقطة للصفقة، لا تصمد مع اختيار مؤشر من 14`:`الخطة لا تختلف عن التعادل: ${signed(r.mean,3)} نقطة للصفقة`;
+  const body=`${prettySym(st.sym)} · ${o.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · انتظار حتى ${fmtInt(o.K)} تك${o.stop>0?` · وقف ${o.stop} نقطة`:''} · تكلفة ${o.cost}. محسوبة على ${fmtInt(r.m)} لحظة دخول${r.stride>1?` (كل ${r.stride} تك)`:''}. نطاق الثقة 95% من ${signed(r.ci[0],3)} إلى ${signed(r.ci[1],3)} بإعادة معاينة دورات الانفجار، و z = ${fmt(r.z,2)} (المطلوب ${Z_CONF} لأن اختيار الأفضل من 14 مؤشراً يصنع «ميزة» بالصدفة). ${cls==='edge'?'أعد الحساب على عمق أكبر ومؤشرات أخرى قبل الاعتماد عليها.':'النتيجة داخل نطاق الحظ أو تحته.'}`;
   const sec=document.createElement('div'); sec.dataset.hunt='1'; sec.className='view';
   const k=[['القيمة المتوقعة / صفقة',signed(r.mean,3)+money(r.mean,pv)],['نسبة الصفقات الرابحة',pct(r.winRate,1)],['الوسيط',signed(r.median,3)],['متوسط المدة',fmtInt(r.avgHold)+' تك'],
     ['5% الأسوأ أقل من',signed(r.p5,2)],['5% الأفضل أكثر من',signed(r.p95,2)],['أسوأ · أفضل صفقة',`${signed(r.worst,2)} · ${signed(r.best,2)}`],['الخروج: انفجار · وقف · مدة',`${pct(r.whys[0]/r.m,0)} · ${pct(r.whys[1]/r.m,0)} · ${pct(r.whys[2]/r.m,0)}`]];
@@ -1167,7 +1169,7 @@ function renderJournal(){
   const list=$('jList'); list.querySelectorAll('[data-plan]').forEach(n=>n.remove());
   for(const p of J.plans){
     const v=jVerdict(p), a=p.agg, h=p.hist, st=stores.get(p.sym), o=p.state&&p.state.open;
-    let openVal='—', openSub=p.stopped?'الخطة متوقفة':'لا صفقة مفتوحة';
+    let openVal='—', openSub=p.stopped?'الخطة متوقفة':EXCLUDED.test(p.sym)?'توقفت: حُذف المؤشر من الموقع':'لا صفقة مفتوحة';
     if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); openVal=signed(dirT*(st.P[st.P.length-1]-o.ep),2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
     const sec=document.createElement('section'); sec.className='card'; sec.dataset.plan=p.id;
     const k=[['صفقات منذ البدء',`${fmtInt(a.n)}${p.voids?` · ${p.voids} أُلغيت لفجوة`:''}`],['الربح التراكمي',signed(a.sum+(0),2)],['متوسط الصفقة: فعلي · متوقع',`${signed(a.mean,3)} · ${signed(h.mean,3)}`],['نسبة الربح: فعلي · متوقع',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(h.win,0)}`],['الصفقة الحالية',openVal,openSub]];
@@ -1254,12 +1256,12 @@ function planText(id,f){ const q=DE.planOf(id), stop=DE.SM[q.stop]*f.med; return
 function renderDeep(){
   const R=Deep.res; $('dEmpty').hidden=!!R; $('dOut').hidden=!R; if(!R) return;
   const a=R.ai, m=a.main, mode=deepCostMode(), c=deepComb(mode), c0=deepComb('zero'), avg=k=>c.sh.reduce((x,s)=>x+s[k],0)/Math.max(1,c.sh.length);
-  const aiHit=!!(m&&m.z>=3.02), facHit=c.p<=0.05&&c.real.sig12>0, seen=a.power?a.power.filter(p=>p.found).sort((x,y)=>x.boost-y.boost)[0]:null, tested=R.fac.length*DE.NPLAN*(R.sh+1);
+  const aiHit=!!(m&&m.z>=Z_CONF), facHit=c.p<=0.05&&c.real.sig12>0, seen=a.power?a.power.filter(p=>p.found).sort((x,y)=>x.boost-y.boost)[0]:null, tested=R.fac.length*DE.NPLAN*(R.sh+1);
   // headline
   verdict($('dVerdict'),aiHit||facHit,
     aiHit&&facHit?'إشارة وخطة تتجاوزان الحظ معاً: سجّل أقوى الخطط في السجل الورقي قبل أي مال':aiHit?'النموذج يتوقع الانفجار أفضل من الصدفة، لكن لا خطة تحوّل ذلك إلى ربح بعد':facHit?'خطة واحدة على الأقل تتجاوز أفضل ما يصنعه الحظ':'لا إشارة تسبق الانفجار، ولا خطة تتجاوز الحظ',
     `${R.demo?'بيانات محاكاة، للعرض فقط. ':''}بحث المحرك في ${fmtInt(a.ticks||0)} تك و${fmtInt(a.pos||0)} انفجاراً، وأجرى ${fmtInt(tested)} اختبار خطة. ${m?`دقة النموذج AUC ${fmt(m.auc,3)} (0.5 = تخمين).`:''} أفضل خطة ${facHit?'تفوقت على':'لم تتفوق على'} أفضل ما وجدناه في ${c.sh.length} سوقاً مخلوطاً عشوائياً (p = ${fmtP(c.p)}).${!aiHit&&seen?` والمحرك ليس أعمى: كشف إشارة مزروعة ترفع الخطر ${Math.round((seen.boost-1)*100)}%.`:''}`);
-  const cells=[['التكات المدروسة',shortNum(a.ticks||0,0),`${a.idx||0} مؤشراً`],['الانفجارات',fmtInt(a.pos||0),'كلها تدخل في التعليم أو الاختبار'],['العوامل لكل تك',fmtInt(a.nf||0),`${a.trees||0} شجرة في كل نموذج`],['اختبارات الخطط',shortNum(tested,0),`${fmtInt(R.fac.length*DE.NPLAN)} خطة × ${R.sh+1} سوقاً`],['دقة النموذج AUC',m?fmt(m.auc,3):'—',m?`z = ${fmt(m.z,2)} · المطلوب 3.02`:''],['خطط قوية في الفترتين',fmtInt(c.real.sig12),`بالحظ وحده ${fmt(avg('sig12'),1)}`]];
+  const cells=[['التكات المدروسة',shortNum(a.ticks||0,0),`${a.idx||0} مؤشراً`],['الانفجارات',fmtInt(a.pos||0),'كلها تدخل في التعليم أو الاختبار'],['العوامل لكل تك',fmtInt(a.nf||0),`${a.trees||0} شجرة في كل نموذج`],['اختبارات الخطط',shortNum(tested,0),`${fmtInt(R.fac.length*DE.NPLAN)} خطة × ${R.sh+1} سوقاً`],['دقة النموذج AUC',m?fmt(m.auc,3):'—',m?`z = ${fmt(m.z,2)} · المطلوب ${Z_CONF}`:''],['خطط قوية في الفترتين',fmtInt(c.real.sig12),`بالحظ وحده ${fmt(avg('sig12'),1)}`]];
   $('dStrip').innerHTML=cells.map(x=>`<div><span class="lab">${esc(x[0])}</span><span class="val">${esc(x[1])}</span><span class="sub">${esc(x[2])}</span></div>`).join('');
   if(m) renderDeepAI(a,m,aiHit,seen); renderDeepFactory(R,c,mode,avg,facHit); renderDeepNeed(m); renderDeepLog();
 }
@@ -1271,7 +1273,7 @@ function renderDeepAI(a,m,hit,seen){
   const top=m.lifts[9]; verdict($('dAiVerdict'),hit,hit?`النموذج يتفوق على الصدفة: AUC ${fmt(m.auc,3)}`:`النموذج يخمّن: AUC ${fmt(m.auc,3)}`,`في أخطر 10% من التكات حسب النموذج كان الخطر الفعلي ×${top.lift.toFixed(2)} من المتوسط (نطاق 95% من ${(top.lift-1.96*top.se).toFixed(2)} إلى ${(top.lift+1.96*top.se).toFixed(2)}). نتائج الفترات: ${m.folds.map(f=>f.auc.toFixed(3)).join('، ')}.`);
   $('dPower').tBodies[0].innerHTML=a.power.map(p=>`<tr><td>ترفع الخطر ${Math.round((p.boost-1)*100)}% في ${pct(p.share,0)} من التكات</td><td class="n">${fmt(p.auc,3)}</td><td class="n">${fmt(p.z,1)}</td><td>${p.found?'<span class="tagp hot">كشفها</span>':'<span class="tagp">أضعف من أن تُرى</span>'}</td></tr>`).join('')+`<tr><td><b>السوق الحقيقي</b></td><td class="n">${fmt(m.auc,3)}</td><td class="n">${fmt(m.z,1)}</td><td>${hit?'<span class="tagp hot">إشارة</span>':'<span class="tagp">لا شيء</span>'}</td></tr>`;
   $('dPowerNote').textContent=seen?`لو كانت في السوق إشارة ترفع خطر الانفجار ${Math.round((seen.boost-1)*100)}% أو أكثر في سُبع الوقت تقريباً، لرآها المحرك بهذه الكمية من البيانات.`:'البيانات الحالية أقل من أن تكشف حتى الإشارات المزروعة. زد عمق التاريخ أو انتظر تراكمه.';
-  const z=a.size; if(z) verdict($('dSize'),z.z>=3.02,z.z>=3.02?`حجم الانفجار القادم متوقع جزئياً: r = ${signed(z.r,2)}`:`حجم الانفجار القادم أيضاً لا يمكن توقعه: r = ${signed(z.r,2)}`,`اختبرنا نموذجاً ثانياً يتوقع حجم الانفجار على ${fmtInt(z.n)} انفجاراً لم يرها (z = ${fmt(z.z,2)}).`); else $('dSize').innerHTML='';
+  const z=a.size; if(z) verdict($('dSize'),z.z>=Z_CONF,z.z>=Z_CONF?`حجم الانفجار القادم متوقع جزئياً: r = ${signed(z.r,2)}`:`حجم الانفجار القادم أيضاً لا يمكن توقعه: r = ${signed(z.r,2)}`,`اختبرنا نموذجاً ثانياً يتوقع حجم الانفجار على ${fmtInt(z.n)} انفجاراً لم يرها (z = ${fmt(z.z,2)}).`); else $('dSize').innerHTML='';
   const color=p=>{ const v=Math.min(1,-Math.log10(Math.max(p,1e-6))/4); return `color-mix(in srgb,var(--zone) ${Math.round(v*85)}%,var(--surface-2))`; };
   $('dFactors').innerHTML=Object.keys(DE.GROUPS).map(k=>{ const L=a.factors.filter(f=>f.g===k&&fin(f.p)); return L.length?`<div><h4>${esc(DE.GROUPS[k])}</h4><ul>${L.map(f=>`<li class="${f.q<0.05?'q':''}" style="background:${color(f.p)}" data-tip="${esc(`${f.name}\np = ${fmtP(f.p)} · بعد التصحيح q = ${fmtP(f.q)}\nأخطر شريحة ×${fmt(f.mx,2)}`)}">${esc(f.name)}</li>`).join('')}</ul></div>`:''; }).join('');
   const raw=a.factors.filter(f=>f.p<0.05).length, bh=a.factors.filter(f=>f.q<0.05); $('dFacNote').textContent=`${raw} من ${a.factors.length} عاملاً دالة قبل التصحيح، والمتوقع بالصدفة ${fmt(a.factors.length*0.05,1)}. ${bh.length?`يصمد بعد التصحيح: ${bh.map(f=>f.name).join('، ')}.`:'لا عامل يصمد بعد التصحيح.'}`;

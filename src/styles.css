@@ -1,5 +1,5 @@
 /* Layout: dark trading terminal. Compact sticky header with five view tabs. Board = stat strip, filter bar,
-   dense sortable table of all 20 indices + live spike tape on the side. Other views: evidence panels in cards.
+   dense sortable table of all indices + live spike tape on the side. Other views: evidence panels in cards.
    Everything stacks to one column on phones; the board table scrolls sideways with a sticky name column. */
 :root{
   --bg:#F3F5F8; --surface:#FFFFFF; --surface-2:#F0F2F6; --surface-3:#E6EAF0; --ink:#111827; --ink-2:#3B5B8C; --muted:#5E6A7D; --line:#DCE1E8;
