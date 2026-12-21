@@ -144,7 +144,7 @@ function research(input,o,prog){
   const blocks=o.blocks||5, main=walk(M.X,M.y,M.m,blocks,{trees:o.trees||60,prog:k=>say(.3+.35*k/(blocks-1),'model')});
   // sensitivity: hide a known signal in the same matrix and see whether the same machine finds it
   const power=[]; const pf=[DF.findIndex(d=>d.k==='dr20'),DF.findIndex(d=>d.k==='ab20'),DF.findIndex(d=>d.k==='gap1')], qs=pf.map(f=>{ const v=Float32Array.from(M.X[f].filter(fin)); v.sort(); return [v[Math.floor(v.length*.55)]]; });
-  const boosts=o.boosts||[1.15,1.3,1.6]; boosts.forEach((bo,bi)=>{ const R=rng(77+bi), y2=new Uint8Array(M.m); let cn=0; const base=1/((o.neg||8)+1);
+  const boosts=o.boosts||[1.3,1.6,2.5]; boosts.forEach((bo,bi)=>{ const R=rng(77+bi), y2=new Uint8Array(M.m); let cn=0; const base=1/((o.neg||8)+1);
     for(let r=0;r<M.m;r++){ const hit=M.X[pf[0]][r]>qs[0][0]&&M.X[pf[1]][r]>qs[1][0]; if(hit) cn++; y2[r]=R()<base*(hit?bo:1)?1:0; }
     const w=walk(M.X,y2,M.m,3,{trees:Math.round((o.trees||60)*.7),first:1}); power.push({boost:bo,share:cn/M.m,auc:w.auc,z:w.z,found:w.z>=3}); say(.65+.25*(bi+1)/boosts.length,'power'); });
   // can the size of the coming spike be known?
