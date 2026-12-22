@@ -711,7 +711,7 @@ function renderTurn(){
   $('tmNow').innerHTML=`من السعر الحالي: نصف الارتدادات تبدأ ${up?'قبل أن ينزل السعر تحت':'قبل أن يصعد السعر فوق'} <b class="num">${f(px-s*J*Math.LN2)}</b>، و80% قبل <b class="num">${f(px-s*J*Math.log(5))}</b>.`;
 }
 /* ---------------- entry zones: depth below the end of the last spike, each with an entry, a target and a stop ----------------
-   Win rates, average win and average loss (in average spikes, J) were measured on 143 days of the ten indices, entering at every minute.
+   Win rates, average win and average loss (in average spikes, J) were measured on 244 days of the ten indices, entering at every minute.
    They depend on the target/stop pair, not on the zone: the zone only says where the plan sits and how likely the price is to get there. */
 const ENTRY=[{k:'calm',t:'هادئة',tp:.5,sl:2,win:.63,g:1.21,l:2.05},{k:'mid',t:'متوازنة',tp:1,sl:2,win:.555,g:1.66,l:2.05},{k:'bold',t:'طموحة',tp:2,sl:1,win:.285,g:2.65,l:1.05}];
 const EZONES=[[0,.5],[.5,1],[1,2],[2,Infinity]], entCache=new Map();
@@ -738,7 +738,7 @@ function renderEntry(){
   const f=v=>fmt(v,st.dec), span=(a,b)=>`${f(Math.min(a,b))} – ${f(Math.max(a,b))}`, up=q.s>0, e=q.e; let n=0,w=0; for(const sym of S.symbols){ const x=stores.get(sym), J=turnJ(x); if(fin(J)){ const r=entScore(x,J,e); n+=r.n; w+=r.w; } }
   $('enSub').textContent=`${prettySym(st.sym)} · ${up?'شراء مع الانفجار الصاعد':'بيع مع الانهيار الهابط'} · السعر الآن ${f(q.px)}`;
   tb.innerHTML=q.rows.map(r=>`<tr${r.inn?' class="on"':''}><td><b>${r.i<3?`دخول ${r.i+1}`:'بعد المناطق'}</b> ${r.inn?'<span class="tagp hot">السعر فيها الآن</span>':r.past?'<span class="tagp">تجاوزها السعر</span>':`<span class="tagp">يصلها ${pct(r.reach,0)}</span>`}<div class="muted small"><bdi dir="ltr" class="num">${fin(r.bot)?span(r.top,r.bot):(up?'< ':'> ')+f(r.top)}</bdi></div></td>${r.past?'<td colspan="3" class="muted">تتجدد بعد الانفجار القادم</td>':`<td class="n">${f(r.E)}</td><td class="n pos">${f(r.tp)}</td><td class="n neg">${f(r.sl)}</td>`}</tr>`).join('');
-  $('enMoney').innerHTML=`<b>النجاح المقاس: ${pct(e.win,0)}</b> على 143 يوماً${n?`، و${pct(w/n,0)} في ${fmtInt(n)} صفقة من التاريخ المحفوظ على جهازك`:''}. `+(q.M?`برهان ${usdS(S.pwStake)} ومضاعف ×${q.M}: متوسط الربح ${usdS(q.gain,1)} ومتوسط الخسارة ${usdS(-q.loss)}. <b>المتوقع للصفقة ${usdS(-q.fee)}</b>، وهو العمولة.`:S.mode==='live'?'بانتظار عمولة Deriv لحساب المبالغ.':'المبالغ تظهر عند الاتصال المباشر.');
+  $('enMoney').innerHTML=`<b>النجاح المقاس: ${pct(e.win,0)}</b> على 244 يوماً${n?`، و${pct(w/n,0)} في ${fmtInt(n)} صفقة من التاريخ المحفوظ على جهازك`:''}. `+(q.M?`برهان ${usdS(S.pwStake)} ومضاعف ×${q.M}: متوسط الربح ${usdS(q.gain,1)} ومتوسط الخسارة ${usdS(-q.loss)}. <b>المتوقع للصفقة ${usdS(-q.fee)}</b>، وهو العمولة.`:S.mode==='live'?'بانتظار عمولة Deriv لحساب المبالغ.':'المبالغ تظهر عند الاتصال المباشر.');
   if(S.layer==='entry') try{ drawTurnLines(st); }catch(err){}
 }
 function drawEntryLines(st){
