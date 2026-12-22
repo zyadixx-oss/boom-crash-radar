@@ -280,3 +280,11 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 @media (max-width:1020px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .kpi:last-child{grid-column:1/-1}.grid2,.grid2.wide-start{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.chart-wrap{height:320px}.kpi .val{font-size:1.05rem}.brand small{display:none}.top-actions{margin-inline-start:0}.tabs{order:3;width:100%}.tabs a{flex:1;text-align:center;padding:4px 8px}
   .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.slider input[type=range]{width:120px}.bar .hint{margin-inline-start:0}}
+#enTable tr.on td{background:var(--zone-soft)}
+@media (max-width:640px){
+  #enTable,#enTable thead,#enTable tbody{display:block;min-width:0;width:100%}
+  #enTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #enTable th:first-child{display:none}
+  #enTable tbody td:first-child,#enTable td[colspan]{grid-column:1/-1}
+  #enTable tbody tr td:first-child{border-bottom:0;padding-bottom:0}
+}

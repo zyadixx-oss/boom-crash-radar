@@ -191,6 +191,7 @@
       <div class="card-head">
         <h2>حركة السعر والمناطق قبل الانفجار</h2>
         <div class="toolbar">
+          <div class="seg" role="group" aria-label="الخطوط على الشارت" id="layerSeg"><button type="button" data-l="entry" aria-pressed="true">مناطق الدخول</button><button type="button" data-l="turn" aria-pressed="false">خريطة الارتداد</button></div>
           <div class="seg" role="group" aria-label="نوع الرسم" id="modeSeg"><button type="button" data-mode="tick" aria-pressed="true">تك</button><button type="button" data-mode="60" aria-pressed="false">شموع 1د</button><button type="button" data-mode="300" aria-pressed="false">شموع 5د</button></div>
           <div class="seg" role="group" aria-label="مدى العرض" id="rangeSeg"><button type="button" data-range="300" aria-pressed="false">5 د</button><button type="button" data-range="900" aria-pressed="true">15 د</button><button type="button" data-range="3600" aria-pressed="false">ساعة</button><button type="button" data-range="0" aria-pressed="false">الكل</button></div>
         </div>
@@ -200,15 +201,23 @@
         <span><i class="sw" id="lgSpike"></i>انفجار مكتشف</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--pre) 32%,transparent)"></i>النافذة التي سبقت كل انفجار فعلي</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--zone) 55%,transparent)"></i>منطقة ساخنة حسب النموذج</span>
+        <span><i class="sw dash" style="border-color:var(--band)"></i>مناطق الدخول</span>
         <span><i class="sw dash" style="border-color:var(--zone)"></i>خريطة الارتداد 50% / 80% / 95%</span>
       </div>
       <div class="chart-wrap" dir="ltr"><div id="chart"></div><div class="loading" id="loading">جارٍ تحميل التكات…</div></div>
       <div class="factors" id="factors" aria-live="polite"></div>
     </section>
+    <section class="card" id="entryZones">
+      <div class="card-head"><h3>مناطق الدخول</h3><p id="enSub"></p>
+        <div class="seg" role="group" aria-label="نوع الخطة" id="enSeg"><button type="button" data-e="calm" aria-pressed="false">هادئة</button><button type="button" data-e="mid" aria-pressed="true">متوازنة</button><button type="button" data-e="bold" aria-pressed="false">طموحة</button></div></div>
+      <div class="tbl-wrap"><table id="enTable"><thead><tr><th>المنطقة</th><th>الدخول</th><th>الهدف</th><th>الوقف</th></tr></thead><tbody></tbody></table></div>
+      <p id="enMoney"></p>
+      <p class="muted small">المناطق تُرسم من نهاية آخر انفجار وتتجدد بعد كل انفجار. الهادئة هدفها قريب ووقفها بعيد فتنجح كثيراً وتخسر أكثر حين تخطئ، والطموحة عكسها. <strong>المنطقة لا ترفع نسبة النجاح:</strong> كانت النسبة نفسها تقريباً في المناطق الثلاث وفي أي لحظة أخرى. فائدتها خطة محددة قبل الدخول. المبالغ تفترض أن Deriv يغلق الصفقة بسعر السوق عندما يقفز الانفجار فوق الهدف؛ تحقق من ذلك على حساب تجريبي. قيمة الرهان تُضبط من «الصياد الصبور».</p>
+    </section>
     <section class="card" id="turnMap">
       <div class="card-head"><h3>خريطة الارتداد</h3><p id="tmSub"></p>
         <div class="seg" role="group" aria-label="نقطة البداية" id="tmSeg"><button type="button" data-m="spike" aria-pressed="true">من آخر انفجار</button><button type="button" data-m="now" aria-pressed="false">من السعر الآن</button></div></div>
-      <p>المناطق التي يبدأ منها الانفجار القادم، وباحتمال كل منطقة. تظهر على الشارت خطوطاً متقطعة.</p>
+      <p>المناطق التي يبدأ منها الانفجار القادم، وباحتمال كل منطقة. لرسمها اختر «خريطة الارتداد» فوق الشارت.</p>
       <div class="tbl-wrap"><table id="tmTable"><thead><tr><th>الاحتمال</th><th>المنطقة</th><th>خلال</th><th>هدف نصف الانفجارات</th><th>الحالة</th><th>حدث فعلاً: هذا المؤشر</th><th>حدث فعلاً: كل المؤشرات</th></tr></thead><tbody></tbody></table></div>
       <p id="tmNow"></p>
       <p class="muted small">تحدد أين لا متى، وليست إشارة دخول: إذا نزف السعر عبر منطقة، تبدأ الاحتمالات من جديد من مكانه، لأن الانفجار بلا ذاكرة. الهدف محسوب من حد المنطقة الأبعد. في اختبار على 143 يوماً، منها 60 لم تُستخدم في البناء، بدأ الانفجار داخل مناطق 50% و80% و95% في نحو 49% و79% و94% من الحالات.</p>

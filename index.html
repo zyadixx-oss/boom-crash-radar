@@ -294,6 +294,14 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 @media (max-width:1020px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .kpi:last-child{grid-column:1/-1}.grid2,.grid2.wide-start{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:600px){.chart-wrap{height:320px}.kpi .val{font-size:1.05rem}.brand small{display:none}.top-actions{margin-inline-start:0}.tabs{order:3;width:100%}.tabs a{flex:1;text-align:center;padding:4px 8px}
   .strip{grid-template-columns:repeat(2,minmax(0,1fr))}.slider input[type=range]{width:120px}.bar .hint{margin-inline-start:0}}
+#enTable tr.on td{background:var(--zone-soft)}
+@media (max-width:640px){
+  #enTable,#enTable thead,#enTable tbody{display:block;min-width:0;width:100%}
+  #enTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #enTable th:first-child{display:none}
+  #enTable tbody td:first-child,#enTable td[colspan]{grid-column:1/-1}
+  #enTable tbody tr td:first-child{border-bottom:0;padding-bottom:0}
+}
 </style>
 <header class="top" dir="rtl" lang="ar">
   <div class="top-in">
@@ -488,6 +496,7 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
       <div class="card-head">
         <h2>حركة السعر والمناطق قبل الانفجار</h2>
         <div class="toolbar">
+          <div class="seg" role="group" aria-label="الخطوط على الشارت" id="layerSeg"><button type="button" data-l="entry" aria-pressed="true">مناطق الدخول</button><button type="button" data-l="turn" aria-pressed="false">خريطة الارتداد</button></div>
           <div class="seg" role="group" aria-label="نوع الرسم" id="modeSeg"><button type="button" data-mode="tick" aria-pressed="true">تك</button><button type="button" data-mode="60" aria-pressed="false">شموع 1د</button><button type="button" data-mode="300" aria-pressed="false">شموع 5د</button></div>
           <div class="seg" role="group" aria-label="مدى العرض" id="rangeSeg"><button type="button" data-range="300" aria-pressed="false">5 د</button><button type="button" data-range="900" aria-pressed="true">15 د</button><button type="button" data-range="3600" aria-pressed="false">ساعة</button><button type="button" data-range="0" aria-pressed="false">الكل</button></div>
         </div>
@@ -497,15 +506,23 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
         <span><i class="sw" id="lgSpike"></i>انفجار مكتشف</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--pre) 32%,transparent)"></i>النافذة التي سبقت كل انفجار فعلي</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--zone) 55%,transparent)"></i>منطقة ساخنة حسب النموذج</span>
+        <span><i class="sw dash" style="border-color:var(--band)"></i>مناطق الدخول</span>
         <span><i class="sw dash" style="border-color:var(--zone)"></i>خريطة الارتداد 50% / 80% / 95%</span>
       </div>
       <div class="chart-wrap" dir="ltr"><div id="chart"></div><div class="loading" id="loading">جارٍ تحميل التكات…</div></div>
       <div class="factors" id="factors" aria-live="polite"></div>
     </section>
+    <section class="card" id="entryZones">
+      <div class="card-head"><h3>مناطق الدخول</h3><p id="enSub"></p>
+        <div class="seg" role="group" aria-label="نوع الخطة" id="enSeg"><button type="button" data-e="calm" aria-pressed="false">هادئة</button><button type="button" data-e="mid" aria-pressed="true">متوازنة</button><button type="button" data-e="bold" aria-pressed="false">طموحة</button></div></div>
+      <div class="tbl-wrap"><table id="enTable"><thead><tr><th>المنطقة</th><th>الدخول</th><th>الهدف</th><th>الوقف</th></tr></thead><tbody></tbody></table></div>
+      <p id="enMoney"></p>
+      <p class="muted small">المناطق تُرسم من نهاية آخر انفجار وتتجدد بعد كل انفجار. الهادئة هدفها قريب ووقفها بعيد فتنجح كثيراً وتخسر أكثر حين تخطئ، والطموحة عكسها. <strong>المنطقة لا ترفع نسبة النجاح:</strong> كانت النسبة نفسها تقريباً في المناطق الثلاث وفي أي لحظة أخرى. فائدتها خطة محددة قبل الدخول. المبالغ تفترض أن Deriv يغلق الصفقة بسعر السوق عندما يقفز الانفجار فوق الهدف؛ تحقق من ذلك على حساب تجريبي. قيمة الرهان تُضبط من «الصياد الصبور».</p>
+    </section>
     <section class="card" id="turnMap">
       <div class="card-head"><h3>خريطة الارتداد</h3><p id="tmSub"></p>
         <div class="seg" role="group" aria-label="نقطة البداية" id="tmSeg"><button type="button" data-m="spike" aria-pressed="true">من آخر انفجار</button><button type="button" data-m="now" aria-pressed="false">من السعر الآن</button></div></div>
-      <p>المناطق التي يبدأ منها الانفجار القادم، وباحتمال كل منطقة. تظهر على الشارت خطوطاً متقطعة.</p>
+      <p>المناطق التي يبدأ منها الانفجار القادم، وباحتمال كل منطقة. لرسمها اختر «خريطة الارتداد» فوق الشارت.</p>
       <div class="tbl-wrap"><table id="tmTable"><thead><tr><th>الاحتمال</th><th>المنطقة</th><th>خلال</th><th>هدف نصف الانفجارات</th><th>الحالة</th><th>حدث فعلاً: هذا المؤشر</th><th>حدث فعلاً: كل المؤشرات</th></tr></thead><tbody></tbody></table></div>
       <p id="tmNow"></p>
       <p class="muted small">تحدد أين لا متى، وليست إشارة دخول: إذا نزف السعر عبر منطقة، تبدأ الاحتمالات من جديد من مكانه، لأن الانفجار بلا ذاكرة. الهدف محسوب من حد المنطقة الأبعد. في اختبار على 143 يوماً، منها 60 لم تُستخدم في البناء، بدأ الانفجار داخل مناطق 50% و80% و95% في نحو 49% و79% و94% من الحالات.</p>
@@ -1533,7 +1550,7 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 /* ---------------- state ---------------- */
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
-  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
+  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'entry', cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
   alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
@@ -1541,7 +1558,7 @@ function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,ve
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','cost','realCost','deepAuto','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -2167,9 +2184,9 @@ function renderChart(keep){
    of the next turn below the anchor is exponential with mean J, so the zone reaching -J ln(1-p) holds the turn with probability p.
    Checked on 143 days of the ten indices (60 of them held out): 50/80/95% promised, 49/79/94% delivered. It says where, never when, and it is not an edge. */
 const TURN_P=[.5,.8,.95], SPIKE_MED=.95;
-const Turn={mode:'spike',now:null,lines:[],y80:NaN};
-/* keep the 80% line inside the price scale */
-function withTurn(orig){ const r=orig(); if(r&&r.priceRange&&fin(Turn.y80)){ r.priceRange.minValue=Math.min(r.priceRange.minValue,Turn.y80); r.priceRange.maxValue=Math.max(r.priceRange.maxValue,Turn.y80); } return r; }
+const Turn={mode:'spike',now:null,lines:[],y80:NaN,ys:[]};
+/* keep the drawn target, stop or 80% line inside the price scale */
+function withTurn(orig){ const r=orig(), ys=[Turn.y80,...Turn.ys].filter(fin); if(r&&r.priceRange&&ys.length){ r.priceRange.minValue=Math.min(r.priceRange.minValue,...ys); r.priceRange.maxValue=Math.max(r.priceRange.maxValue,...ys); } return r; }
 const turnJ=st=>st&&st.A&&!st.A.insufficient&&fin(st.A.mu)?Math.abs(st.A.mu)*nominal(st.sym):NaN;
 function spikeEnd(st,e){ while(e+1<st.P.length&&st.sp[e+1]) e++; return e; }
 function turnAnchor(st){
@@ -2190,7 +2207,7 @@ function turnScoreOf(st){ const J=turnJ(st); if(!fin(J)) return null; const c=tu
 function turnScoreAll(){ const o={n:0,hit:TURN_P.map(()=>0)}; for(const sym of S.symbols){ const st=stores.get(sym), r=st&&turnScoreOf(st); if(r){ o.n+=r.n; r.hit.forEach((h,i)=>o.hit[i]+=h); } } return o; }
 function drawTurnLines(st){
   for(const [ser,l] of Turn.lines) try{ ser.removePriceLine(l); }catch(e){}
-  Turn.lines=[]; Turn.y80=NaN; const J=turnJ(st), a=turnAnchor(st); if(!fin(J)||!a) return;
+  Turn.lines=[]; Turn.y80=NaN; Turn.ys=[]; if(S.layer==='entry'){ drawEntryLines(st); return; } const J=turnJ(st), a=turnAnchor(st); if(!fin(J)||!a) return;
   const ser=S.chartMode==='tick'?lineS:candS, z=turnZones(st.sym,a.p,J), col=css('--zone'); Turn.y80=z[1].y;
   z.forEach((q,i)=>Turn.lines.push([ser,ser.createPriceLine({price:q.y,color:rgba(col,[1,.75,.5][i]),lineWidth:i?1:2,lineStyle:2,axisLabelVisible:true,title:`${Math.round(q.p*100)}%`})]));
 }
@@ -2200,8 +2217,44 @@ function renderTurn(){
   const sc=turnScoreOf(st), all=turnScoreAll(), cell=(o,i)=>o&&o.n?`${pct(o.hit[i]/o.n,0)} <span class="muted">من ${fmtInt(o.n)}</span>`:'—', f=v=>fmt(v,st.dec), z=turnZones(st.sym,a.p,J);
   document.querySelectorAll('#tmSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===Turn.mode)));
   $('tmSub').textContent=`${prettySym(st.sym)} · نقطة البداية ${f(a.p)} (${Turn.mode==='now'?'السعر عند الضغط':'نهاية آخر انفجار'} · ${hhmmss(a.t)}) · السعر الآن ${f(px)}`;
-  tb.innerHTML=z.map((q,i)=>{ const past=s*(px-q.y)<0; return `<tr><td class="n">${pct(q.p,0)}</td><td class="n">${f(a.p)} ← ${f(q.y)}</td><td>${fmtWait(q.t)}</td><td class="n ${up?'pos':'neg'}">${f(q.target)}</td><td>${past?'<span class="tagp">تجاوزها السعر</span>':'<span class="tagp hot">قائمة</span>'}</td><td class="n">${cell(sc,i)}</td><td class="n">${cell(all,i)}</td></tr>`; }).join('');
+  tb.innerHTML=z.map((q,i)=>{ const past=s*(px-q.y)<0; return `<tr><td class="n">${pct(q.p,0)}</td><td class="n">${f(Math.min(a.p,q.y))} – ${f(Math.max(a.p,q.y))}</td><td>${fmtWait(q.t)}</td><td class="n ${up?'pos':'neg'}">${f(q.target)}</td><td>${past?'<span class="tagp">تجاوزها السعر</span>':'<span class="tagp hot">قائمة</span>'}</td><td class="n">${cell(sc,i)}</td><td class="n">${cell(all,i)}</td></tr>`; }).join('');
   $('tmNow').innerHTML=`من السعر الحالي: نصف الارتدادات تبدأ ${up?'قبل أن ينزل السعر تحت':'قبل أن يصعد السعر فوق'} <b class="num">${f(px-s*J*Math.LN2)}</b>، و80% قبل <b class="num">${f(px-s*J*Math.log(5))}</b>.`;
+}
+/* ---------------- entry zones: depth below the end of the last spike, each with an entry, a target and a stop ----------------
+   Win rates, average win and average loss (in average spikes, J) were measured on 143 days of the ten indices, entering at every minute.
+   They depend on the target/stop pair, not on the zone: the zone only says where the plan sits and how likely the price is to get there. */
+const ENTRY=[{k:'calm',t:'هادئة',tp:.5,sl:2,win:.63,g:1.21,l:2.05},{k:'mid',t:'متوازنة',tp:1,sl:2,win:.555,g:1.66,l:2.05},{k:'bold',t:'طموحة',tp:2,sl:1,win:.285,g:2.65,l:1.05}];
+const EZONES=[[0,.5],[.5,1],[1,2],[2,Infinity]], entCache=new Map();
+const entProfile=()=>ENTRY.find(e=>e.k===S.entP)||ENTRY[1];
+/* one trade after another on the stored ticks: how often was the target met before the stop? */
+function entScore(st,J,e){
+  const key=st.sym+e.k, c=entCache.get(key); if(c&&c.A===st.A) return c;
+  const P=st.P,T=st.T,s=dirOf(st.sym); let n=0,w=0,ep=NaN;
+  for(let i=1;i<P.length;i++){ if(T[i]-T[i-1]>GAP_S){ ep=NaN; continue; } if(!fin(ep)){ if(!st.sp[i]) ep=P[i]; continue; } const g=s*(P[i]-ep)/J; if(g>=e.tp){ if(st.sp[i+1]) continue; n++; w++; ep=NaN; } else if(g<=-e.sl){ n++; ep=NaN; } }
+  const r={A:st.A,n,w}; entCache.set(key,r); return r;
+}
+function entPlan(st){
+  const J=turnJ(st); if(!fin(J)||!st.ev.length) return null;
+  const e=entProfile(), s=dirOf(st.sym), px=st.P[st.P.length-1], p0=st.P[spikeEnd(st,st.ev[st.ev.length-1])], dep=Math.max(0,s*(p0-px)/J), pc=Costs.pctOf(st.sym), mult=Costs.multOf(st.sym);
+  let M=0; if(fin(pc)&&mult) mult.forEach((m,i)=>{ if(m*(e.l*J/px+pc)<.9-.1*i&&m>M) M=m; });
+  const usd=M*S.pwStake/px, rows=EZONES.map(([a,b],i)=>{ const inn=dep>=a&&dep<b, past=dep>=b, E=inn?px:p0-s*a*J; return {i,a,b,inn,past,top:p0-s*a*J,bot:p0-s*b*J,reach:inn?1:past?0:Math.exp(-(a-dep)),E,tp:E+s*e.tp*J,sl:E-s*e.sl*J}; }).filter(r=>r.i<3||r.inn);
+  return {e,s,J,px,p0,M,fee:M?pc*px*usd:NaN,gain:M?(e.g*J-pc*px)*usd:NaN,loss:M?(e.l*J+pc*px)*usd:NaN,rows,cur:rows.find(r=>r.inn)};
+}
+function renderEntry(){
+  const st=cur(), tb=$('enTable').tBodies[0], q=st&&st.P.length?entPlan(st):null;
+  document.querySelectorAll('#enSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.e===entProfile().k)));
+  document.querySelectorAll('#layerSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===S.layer)));
+  if(!q){ tb.innerHTML='<tr><td colspan="4" class="muted">بانتظار تحليل المؤشر…</td></tr>'; $('enSub').textContent=''; $('enMoney').textContent=''; return; }
+  const f=v=>fmt(v,st.dec), span=(a,b)=>`${f(Math.min(a,b))} – ${f(Math.max(a,b))}`, up=q.s>0, e=q.e; let n=0,w=0; for(const sym of S.symbols){ const x=stores.get(sym), J=turnJ(x); if(fin(J)){ const r=entScore(x,J,e); n+=r.n; w+=r.w; } }
+  $('enSub').textContent=`${prettySym(st.sym)} · ${up?'شراء مع الانفجار الصاعد':'بيع مع الانهيار الهابط'} · السعر الآن ${f(q.px)}`;
+  tb.innerHTML=q.rows.map(r=>`<tr${r.inn?' class="on"':''}><td><b>${r.i<3?`دخول ${r.i+1}`:'بعد المناطق'}</b> ${r.inn?'<span class="tagp hot">السعر فيها الآن</span>':r.past?'<span class="tagp">تجاوزها السعر</span>':`<span class="tagp">يصلها ${pct(r.reach,0)}</span>`}<div class="muted small"><bdi dir="ltr" class="num">${fin(r.bot)?span(r.top,r.bot):(up?'< ':'> ')+f(r.top)}</bdi></div></td>${r.past?'<td colspan="3" class="muted">تتجدد بعد الانفجار القادم</td>':`<td class="n">${f(r.E)}</td><td class="n pos">${f(r.tp)}</td><td class="n neg">${f(r.sl)}</td>`}</tr>`).join('');
+  $('enMoney').innerHTML=`<b>النجاح المقاس: ${pct(e.win,0)}</b> على 143 يوماً${n?`، و${pct(w/n,0)} في ${fmtInt(n)} صفقة من التاريخ المحفوظ على جهازك`:''}. `+(q.M?`برهان ${usdS(S.pwStake)} ومضاعف ×${q.M}: متوسط الربح ${usdS(q.gain,1)} ومتوسط الخسارة ${usdS(-q.loss)}. <b>المتوقع للصفقة ${usdS(-q.fee)}</b>، وهو العمولة.`:S.mode==='live'?'بانتظار عمولة Deriv لحساب المبالغ.':'المبالغ تظهر عند الاتصال المباشر.');
+  if(S.layer==='entry') try{ drawTurnLines(st); }catch(err){}
+}
+function drawEntryLines(st){
+  const q=entPlan(st); if(!q) return; const ser=S.chartMode==='tick'?lineS:candS, add=(price,color,title,w,st_)=>Turn.lines.push([ser,ser.createPriceLine({price,color,title,lineWidth:w,lineStyle:st_,axisLabelVisible:true})]);
+  const b=css('--band'); q.rows.filter(r=>r.i<3).forEach(r=>add(r.top,b,`دخول ${r.i+1}`,r.inn?2:1,r.inn?0:2)); add(q.rows[2].bot,rgba(b,.5),'نهاية 3',1,2);
+  const c=q.cur; if(c){ add(c.tp,css('--up'),'هدف',2,1); add(c.sl,css('--down'),'وقف',2,1); Turn.ys=[c.tp,c.sl]; }
 }
 function chartTick(st,spikeStart){
   if(!chart||S.view!=='analysis'||chartSym!==st.sym) return;
@@ -2224,7 +2277,7 @@ function showRange(secs){
 
 /* ---------------- KPIs + factors ---------------- */
 function renderKpis(){
-  if(S.view==='analysis') renderTurn();
+  if(S.view==='analysis'){ renderTurn(); renderEntry(); }
   const st=cur(); $('kSym').textContent=prettySym(S.symbol); $('kProbLab').textContent=`احتمال انفجار خلال ${S.H} تك`;
   if(!st||!st.P.length) return;
   const n=st.P.length, L=st.live||{}, A=st.A;
@@ -2996,6 +3049,9 @@ $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); })
 $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
+$('enSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-e]'); if(b){ S.entP=b.dataset.e; save(); renderEntry(); } });
+if(!['entry','turn'].includes(S.layer)) S.layer='entry';
+$('layerSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-l]'); if(!b) return; S.layer=b.dataset.l; save(); const st=cur(); if(st&&st.P.length) try{ drawTurnLines(st); }catch(err){} renderEntry(); });
 $('tmSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const st=cur(); Turn.mode=b.dataset.m; if(Turn.mode==='now'&&st&&st.P.length) Turn.now={sym:st.sym,p:st.P[st.P.length-1],t:st.T[st.T.length-1]}; if(st){ try{ drawTurnLines(st); }catch(err){} renderTurn(); } });
 $('pwTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-pw]'); if(b) recordPatient([b.dataset.pw]); });
 $('pwAll').addEventListener('click',()=>recordPatient(S.symbols));
