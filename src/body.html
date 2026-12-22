@@ -219,6 +219,7 @@
         <div class="seg" role="group" aria-label="نوع الخطة" id="enSeg"><button type="button" data-e="calm" aria-pressed="false">هادئة</button><button type="button" data-e="mid" aria-pressed="true">متوازنة</button><button type="button" data-e="bold" aria-pressed="false">طموحة</button></div></div>
       <div class="tbl-wrap"><table id="enTable"><thead><tr><th>المنطقة</th><th>الدخول</th><th>الهدف</th><th>الوقف</th></tr></thead><tbody></tbody></table></div>
       <p id="enMoney"></p>
+      <div class="toolbar" id="enBar"><button type="button" class="btn primary" id="enRec">سجّل المؤشر</button><button type="button" class="btn" id="enAll">سجّل كل المؤشرات</button><span class="muted small">تسجيل ورقي بلا مال: صفقة لكل منطقة بعد كل انفجار</span></div>
       <p class="muted small">المناطق تُرسم من نهاية آخر انفجار وتتجدد بعد كل انفجار. الهادئة هدفها قريب ووقفها بعيد فتنجح كثيراً وتخسر أكثر حين تخطئ، والطموحة عكسها. <strong>المنطقة لا ترفع نسبة النجاح:</strong> كانت النسبة نفسها تقريباً في المناطق الثلاث وفي أي لحظة أخرى. فائدتها خطة محددة قبل الدخول. المبالغ تفترض أن Deriv يغلق الصفقة بسعر السوق عندما يقفز الانفجار فوق الهدف؛ تحقق من ذلك على حساب تجريبي. قيمة الرهان تُضبط من «الصياد الصبور».</p>
     </section>
     <section class="card" id="turnMap">
@@ -380,6 +381,11 @@
         <div class="ctl"><label for="jCost">تكلفة كل صفقة (نقاط)</label><input id="jCost" type="number" min="0" step="0.05" value="0"></div>
         <button type="button" class="btn primary" id="jAdd">ابدأ التسجيل</button>
       </div>
+    </section>
+    <section class="card" id="jZones" hidden>
+      <div class="card-head"><h3>مناطق الدخول: هل المنطقة تصنع فرقاً؟</h3><p>كل المؤشرات المسجّلة معاً</p></div>
+      <div class="tbl-wrap"><table id="jzTable"><thead><tr><th>المنطقة</th><th>الصفقات</th><th>النجاح</th><th>الموعود</th><th>الرصيد</th></tr></thead><tbody></tbody></table></div>
+      <p class="muted small">المتوقع أن تتقارب المناطق الثلاث في النجاح، وأن ينزل الرصيد ببطء بقدر العمولة. فروق العشرات الأولى من الصفقات حظ في الغالب. إذا أغلقت الموقع أقل من 24 ساعة، يكمل السجل ما فاته عند فتحه.</p>
     </section>
     <div id="jList" class="view"><p class="empty" id="jEmpty">لا توجد خطط بعد. ابدأ بخطة أو اثنتين، مثلاً نفس المؤشر مع «باستمرار» و«بعد انتظار طويل»، لترى بنفسك هل يغيّر الانتظار شيئاً.</p></div>
   </section>

@@ -713,7 +713,8 @@ function renderTurn(){
 /* ---------------- entry zones: depth below the end of the last spike, each with an entry, a target and a stop ----------------
    Win rates, average win and average loss (in average spikes, J) were measured on 244 days of the ten indices, entering at every minute.
    They depend on the target/stop pair, not on the zone: the zone only says where the plan sits and how likely the price is to get there. */
-const ENTRY=[{k:'calm',t:'هادئة',tp:.5,sl:2,win:.63,g:1.21,l:2.05},{k:'mid',t:'متوازنة',tp:1,sl:2,win:.555,g:1.66,l:2.05},{k:'bold',t:'طموحة',tp:2,sl:1,win:.285,g:2.65,l:1.05}];
+/* sd: spread per journal trade in J with the overlap of the three zones included; rate: journal trades per spike (long memoryless simulation) */
+const ENTRY=[{k:'calm',t:'هادئة',tp:.5,sl:2,win:.63,g:1.21,l:2.05,sd:2.42,rate:1.125},{k:'mid',t:'متوازنة',tp:1,sl:2,win:.555,g:1.66,l:2.05,sd:2.87,rate:.897},{k:'bold',t:'طموحة',tp:2,sl:1,win:.285,g:2.65,l:1.05,sd:2.46,rate:.962}];
 const EZONES=[[0,.5],[.5,1],[1,2],[2,Infinity]], entCache=new Map();
 const entProfile=()=>ENTRY.find(e=>e.k===S.entP)||ENTRY[1];
 /* one trade after another on the stored ticks: how often was the target met before the stop? */
@@ -723,12 +724,12 @@ function entScore(st,J,e){
   for(let i=1;i<P.length;i++){ if(T[i]-T[i-1]>GAP_S){ ep=NaN; continue; } if(!fin(ep)){ if(!st.sp[i]) ep=P[i]; continue; } const g=s*(P[i]-ep)/J; if(g>=e.tp){ if(st.sp[i+1]) continue; n++; w++; ep=NaN; } else if(g<=-e.sl){ n++; ep=NaN; } }
   const r={A:st.A,n,w}; entCache.set(key,r); return r;
 }
-function entPlan(st){
+function entPlan(st,e=entProfile(),stake=S.pwStake){
   const J=turnJ(st); if(!fin(J)||!st.ev.length) return null;
-  const e=entProfile(), s=dirOf(st.sym), px=st.P[st.P.length-1], p0=st.P[spikeEnd(st,st.ev[st.ev.length-1])], dep=Math.max(0,s*(p0-px)/J), pc=Costs.pctOf(st.sym), mult=Costs.multOf(st.sym);
+  const s=dirOf(st.sym), px=st.P[st.P.length-1], p0=st.P[spikeEnd(st,st.ev[st.ev.length-1])], dep=Math.max(0,s*(p0-px)/J), pc=Costs.pctOf(st.sym), mult=Costs.multOf(st.sym);
   let M=0; if(fin(pc)&&mult) mult.forEach((m,i)=>{ if(m*(e.l*J/px+pc)<.9-.1*i&&m>M) M=m; });
-  const usd=M*S.pwStake/px, rows=EZONES.map(([a,b],i)=>{ const inn=dep>=a&&dep<b, past=dep>=b, E=inn?px:p0-s*a*J; return {i,a,b,inn,past,top:p0-s*a*J,bot:p0-s*b*J,reach:inn?1:past?0:Math.exp(-(a-dep)),E,tp:E+s*e.tp*J,sl:E-s*e.sl*J}; }).filter(r=>r.i<3||r.inn);
-  return {e,s,J,px,p0,M,fee:M?pc*px*usd:NaN,gain:M?(e.g*J-pc*px)*usd:NaN,loss:M?(e.l*J+pc*px)*usd:NaN,rows,cur:rows.find(r=>r.inn)};
+  const usd=M*stake/px, rows=EZONES.map(([a,b],i)=>{ const inn=dep>=a&&dep<b, past=dep>=b, E=inn?px:p0-s*a*J; return {i,a,b,inn,past,top:p0-s*a*J,bot:p0-s*b*J,reach:inn?1:past?0:Math.exp(-(a-dep)),E,tp:E+s*e.tp*J,sl:E-s*e.sl*J}; }).filter(r=>r.i<3||r.inn);
+  return {e,s,J,px,p0,dep,pc,M,usd,fee:M?pc*px*usd:NaN,gain:M?(e.g*J-pc*px)*usd:NaN,loss:M?(e.l*J+pc*px)*usd:NaN,rows,cur:rows.find(r=>r.inn)};
 }
 function renderEntry(){
   const st=cur(), tb=$('enTable').tBodies[0], q=st&&st.P.length?entPlan(st):null;
@@ -739,6 +740,7 @@ function renderEntry(){
   $('enSub').textContent=`${prettySym(st.sym)} · ${up?'شراء مع الانفجار الصاعد':'بيع مع الانهيار الهابط'} · السعر الآن ${f(q.px)}`;
   tb.innerHTML=q.rows.map(r=>`<tr${r.inn?' class="on"':''}><td><b>${r.i<3?`دخول ${r.i+1}`:'بعد المناطق'}</b> ${r.inn?'<span class="tagp hot">السعر فيها الآن</span>':r.past?'<span class="tagp">تجاوزها السعر</span>':`<span class="tagp">يصلها ${pct(r.reach,0)}</span>`}<div class="muted small"><bdi dir="ltr" class="num">${fin(r.bot)?span(r.top,r.bot):(up?'< ':'> ')+f(r.top)}</bdi></div></td>${r.past?'<td colspan="3" class="muted">تتجدد بعد الانفجار القادم</td>':`<td class="n">${f(r.E)}</td><td class="n pos">${f(r.tp)}</td><td class="n neg">${f(r.sl)}</td>`}</tr>`).join('');
   $('enMoney').innerHTML=`<b>النجاح المقاس: ${pct(e.win,0)}</b> على 244 يوماً${n?`، و${pct(w/n,0)} في ${fmtInt(n)} صفقة من التاريخ المحفوظ على جهازك`:''}. `+(q.M?`برهان ${usdS(S.pwStake)} ومضاعف ×${q.M}: متوسط الربح ${usdS(q.gain,1)} ومتوسط الخسارة ${usdS(-q.loss)}. <b>المتوقع للصفقة ${usdS(-q.fee)}</b>، وهو العمولة.`:S.mode==='live'?'بانتظار عمولة Deriv لحساب المبالغ.':'المبالغ تظهر عند الاتصال المباشر.');
+  { const b=$('enRec'), on=enActive(st.sym,e.k,S.pwStake), w=enQueue.has(st.sym+e.k); b.disabled=on||w; b.textContent=on?`${prettySym(st.sym)} يُسجَّل`:w?'ينتظر التحميل':`سجّل ${prettySym(st.sym)}`; }
   if(S.layer==='entry') try{ drawTurnLines(st); }catch(err){}
 }
 function drawEntryLines(st){
@@ -1238,6 +1240,48 @@ function planRun(st,plan,from,to,state){
   }
   return {trades,voids,open:open?{t0:open.t0,ep:open.ep,held:(to-1)-open.ei}:null,lastT:to>0?T[to-1]:0};
 }
+/* ---- entry zones in the journal: after every spike each zone gets at most one trade, opened when the price reaches it and closed at the
+   first tick beyond its target or stop. Only past ticks are used, so a run can be cut anywhere and resumed from its state. ---- */
+const enActive=(sym,k,stake)=>J.plans.some(q=>!q.stopped&&q.en&&q.sym===sym&&q.en.k===k&&q.en.stake===stake);
+const enQueue=new Map(), usdPlan=p=>p.pw||p.en, enOpen=p=>p.en&&p.state&&p.state.o?p.state.o.map((o,z)=>o&&{...o,z}).filter(Boolean):[];
+function enRun(st,plan,from,to,state){
+  const P=st.P,T=st.T,sp=st.sp,s=dirOf(st.sym),{J:Jp,tp,sl}=plan.en, a=[0,.5,1], trades=[]; let voids=0;
+  let ref=state?state.ref:null, arm=state?state.arm.slice():[0,0,0], o=state?state.o.map(x=>x&&{...x}):[null,null,null];
+  for(let i=from;i<to;i++){
+    if(i>0&&T[i]-T[i-1]>GAP_S){ voids+=o.filter(Boolean).length; o=[null,null,null]; ref=null; arm=[0,0,0]; }
+    for(let z=0;z<3;z++) if(o[z]){ o[z].held++; const g=s*(P[i]-o[z].ep), why=g>=tp*Jp?'target':g<=-sl*Jp?'stop':''; if(why){ trades.push({t0:o[z].t0,t1:T[i],pnl:+(g-plan.cost).toFixed(5),why,hold:o[z].held,z}); o[z]=null; } }
+    if(sp[i]){ ref=P[i]; arm=[1,1,1]; continue; }
+    if(ref===null) continue; const dep=s*(ref-P[i])/Jp;
+    for(let z=0;z<3;z++) if(arm[z]&&dep>=a[z]){ arm[z]=0; if(!o[z]) o[z]={ep:P[i],t0:T[i],held:0}; }
+  }
+  return {trades,voids,state:{ref,arm,o},lastT:to>0?T[to-1]:0};
+}
+function recordZones(syms,e=entProfile(),stake=S.pwStake,retry=false){
+  if(S.mode!=='live'){ toast('السجل الورقي يعمل على بيانات Deriv الحية فقط، لا على المحاكاة'); return; }
+  let added=0, had=0, wait=0, none=0;
+  for(const sym of syms){
+    if(enActive(sym,e.k,stake)){ enQueue.delete(sym+e.k); had++; continue; }
+    const st=stores.get(sym), q=st&&st.ready&&st.A&&!st.A.insufficient&&fin(Costs.pctOf(sym))?entPlan(st,e,stake):null;
+    if(!q){ wait++; enQueue.set(sym+e.k,{sym,e,stake}); continue; }
+    enQueue.delete(sym+e.k); if(!q.M){ none++; continue; }
+    const now=st.T[st.T.length-1], plan={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),sym,dir:'spike',rule:'zones',K:0,stop:0,cost:q.pc*q.px,createdAt:now,stopped:false,trades:[],agg:aggOf([]),voids:0,lastT:now,
+      en:{k:e.k,tp:e.tp,sl:e.sl,win:e.win,J:q.J,M:q.M,stake,usd:q.usd},state:{ref:q.p0,arm:EZONES.slice(0,3).map(z=>q.dep<z[1]?1:0),o:[null,null,null]}};
+    plan.hist={n:0,mean:-plan.cost,sd:e.sd*q.J,win:e.win,perDay:86400/nominal(sym)*e.rate,from:now,to:now,theory:true};
+    J.plans.unshift(plan); added++;
+  }
+  if(added){ jSave(); if(S.view==='journal') renderJournal(); }
+  if(S.view==='analysis') renderEntry();
+  if(retry&&!added) return;
+  toast([added?`بدأ تسجيل المناطق على ${added===1?'مؤشر واحد':added===2?'مؤشرين':cntIdx(added)}. تابعها في «السجل الورقي»`:'',had?`${had} مسجّل من قبل`:'',wait&&!retry?`${cntIdx(wait)} قيد التحميل، يبدأ تسجيلها تلقائياً عند اكتماله`:'',none?`${none} بلا مضاعف مناسب`:''].filter(Boolean).join(' · '));
+}
+/* does the zone matter? all recorded indices together, by plan and zone */
+function renderZoneSum(){
+  const L=J.plans.filter(p=>p.en), el=$('jZones'); el.hidden=!L.length; if(!L.length) return;
+  let h=''; for(const e of ENTRY){ const Q=L.filter(p=>p.en.k===e.k); if(!Q.length) continue; const tot={n:0,w:0,u:0};
+    const row=(t,x,b)=>`<tr${b?' class="tot"':''}><td>${t}</td><td class="n">${fmtInt(x.n)}</td><td class="n">${pct(x.n?x.w/x.n:NaN,0)}</td><td class="n">${pct(e.win,0)}</td><td class="n ${x.u<0?'neg':x.u>0?'pos':''}">${x.n?usdS(x.u,1):'—'}</td></tr>`;
+    h+=[0,1,2].map(z=>{ const x={n:0,w:0,u:0}; for(const p of Q){ const q=(p.agg.z||[])[z]; if(q){ x.n+=q.n; x.w+=q.w; x.u+=q.s*p.en.usd; } } tot.n+=x.n; tot.w+=x.w; tot.u+=x.u; return row(`${e.t} · دخول ${z+1}`,x); }).join('')+row(`<b>${e.t} · المجموع</b> <span class="muted small">${Q.length===1?'مؤشر واحد':Q.length===2?'مؤشران':cntIdx(Q.length)}</span>`,tot,true); }
+  $('jzTable').tBodies[0].innerHTML=h;
+}
 function aggOf(trades){ let n=0,s=0,s2=0,w=0,hits=0; for(const t of trades){ n++; if(t.why==='spike') hits++; s+=t.pnl; s2+=t.pnl*t.pnl; if(t.pnl>0) w++; } const mean=n?s/n:NaN; return {n,sum:s,sum2:s2,wins:w,hits,mean,sd:n>1?Math.sqrt(Math.max(0,(s2-n*mean*mean)/(n-1))):NaN}; }
 function addPlan(){
   if(S.mode!=='live'){ toast('السجل الورقي يعمل على بيانات Deriv الحية فقط، لا على المحاكاة'); return; }
@@ -1256,19 +1300,28 @@ function stepJournal(){
     if(plan.stopped) continue; const st=stores.get(plan.sym); if(!st||!st.loaded||!st.ready||!st.A||st.hole) continue;
     const n=st.T.length; if(!n||st.T[n-1]<=plan.lastT) continue;
     let from=lowerBound(st.T,plan.lastT+1), state=plan.state;
-    if(from===0 && st.T[0]>plan.lastT+GAP_S){ state=null; plan.voids+=plan.state&&plan.state.open?1:0; } // ticks were lost for longer than the API keeps
-    const r=planRun(st,plan,Math.max(1,from),n,state);
+    if(from===0 && st.T[0]>plan.lastT+GAP_S){ state=null; plan.voids+=plan.en?enOpen(plan).length:plan.state&&plan.state.open?1:0; } // ticks were lost for longer than the API keeps
+    const r=(plan.en?enRun:planRun)(st,plan,Math.max(1,from),n,state);
+    if(plan.en) for(const t of r.trades){ const z=(plan.agg.z=plan.agg.z||[0,1,2].map(()=>({n:0,w:0,s:0})))[t.z]; z.n++; if(t.pnl>0) z.w++; z.s+=t.pnl; }
     if(r.trades.length){ plan.trades=plan.trades.concat(r.trades); const a=plan.agg; r.trades.forEach(t=>{ a.n++; if(t.why==='spike') a.hits=(a.hits||0)+1; if(t.why==='stop') a.stops=(a.stops||0)+1; a.sum+=t.pnl; a.sum2+=t.pnl*t.pnl; if(t.pnl>0) a.wins++; }); a.mean=a.sum/a.n; a.sd=a.n>1?Math.sqrt(Math.max(0,(a.sum2-a.n*a.mean*a.mean)/(a.n-1))):NaN;
-      if(plan.trades.length>3000){ const cut=plan.trades.length-3000; plan.cumBefore=(plan.cumBefore||0)+plan.trades.slice(0,cut).reduce((x,t)=>x+t.pnl,0); plan.trades=plan.trades.slice(cut); } }
-    plan.voids+=r.voids; plan.state={open:r.open}; plan.lastT=r.lastT; changed=true;
+      const cap=plan.en?1500:3000; if(plan.trades.length>cap){ const cut=plan.trades.length-cap; plan.cumBefore=(plan.cumBefore||0)+plan.trades.slice(0,cut).reduce((x,t)=>x+t.pnl,0); plan.trades=plan.trades.slice(cut); } }
+    plan.voids+=r.voids; plan.state=plan.en?r.state:{open:r.open}; plan.lastT=r.lastT; changed=true;
   }
   if(changed){ jSave(); if(S.view==='journal') renderJournal(); }
 }
 setInterval(stepJournal,4000);
 setInterval(()=>{ if(S.mode==='live') for(const [sym,o] of [...pwQueue]) recordPatient([sym],o.p,o.stake,true); },4000);
-const usdS=(v,sg)=>fin(v)?`\u2066${v<0?'−':sg?'+':''}$${fmt(Math.abs(v),2)}\u2069`:'—';
+setInterval(()=>{ if(S.mode==='live') for(const o of [...enQueue.values()]) recordZones([o.sym],o.e,o.stake,true); },4000);
+const usdS=(v,sg)=>fin(v)?`\u2066${v<0?'−\u2060':sg?'+\u2060':''}$${fmt(Math.abs(v),2)}\u2069`:'—';
 function jVerdict(p){
   const a=p.agg, h=p.hist;
+  if(p.en){
+    const f=p.en.usd, need=Math.ceil((2*h.sd/p.cost)**2), z=(a.mean-h.mean)/(h.sd/Math.sqrt(a.n)), days=need/h.perDay;
+    const tail=`لتمييز خسارة العمولة عن الحظ تحتاج نحو ${fmtInt(need)} صفقة${fin(days)?` (${fmt(days,days<10?1:0)} يوم تسجيل متواصل)`:''}. الربح قبل ذلك قد يكون حظاً.`;
+    if(a.n<30||!fin(z)) return {cls:'none',t:`يجمع الصفقات: ${a.n} من 30 قبل أول حكم`,b:`الموعود: نجاح ${pct(p.en.win,0)} من الصفقات، وخسارة ${usdS(p.cost*f)} للصفقة في المتوسط. ${tail}`};
+    const cmp=`نجاح ${pct(a.wins/a.n,0)} مقابل ${pct(p.en.win,0)}، و${usdS(a.mean*f,1)} للصفقة مقابل ${usdS(h.mean*f,1)}`, b=`z = ${fmt(z,2)} على ${fmtInt(a.n)} صفقة، بعد احتساب تداخل صفقات المناطق. ${tail}`;
+    return z<=-2?{cls:'neg',t:`أسوأ من الحساب: ${cmp}`,b}:z>=2?{cls:'edge',t:`أفضل من الحساب: ${cmp}`,b}:{cls:'none',t:`مطابق للحساب: ${cmp}`,b};
+  }
   if(p.pw){
     const f=p.pw.usd, need=Math.ceil((2*h.sd/p.cost)**2), z=(a.mean-h.mean)/(a.sd/Math.sqrt(a.n)), days=need*(nominal(p.sym)*p.pw.p)/86400;
     const tail=`لتمييز خسارة العمولة عن الحظ تحتاج نحو ${fmtInt(need)} صفقة (${fmt(days,days<10?1:0)} يوم تسجيل متواصل). الربح قبل ذلك قد يكون حظاً.`;
@@ -1288,7 +1341,7 @@ function jVerdict(p){
 }
 function jChart(p){
   const tr=p.trades; if(tr.length<2) return '<p class="empty">يظهر المنحنى بعد صفقتين.</p>';
-  const W=1100,H=230,L=46,R=10,T=10,B=26, f=p.pw?p.pw.usd:1, base=(p.cumBefore||0)*f, off=p.agg.n-tr.length, cum=[base]; tr.forEach(t=>cum.push(cum[cum.length-1]+t.pnl*f));
+  const W=1100,H=230,L=46,R=10,T=10,B=26, f=usdPlan(p)?usdPlan(p).usd:1, base=(p.cumBefore||0)*f, off=p.agg.n-tr.length, cum=[base]; tr.forEach(t=>cum.push(cum[cum.length-1]+t.pnl*f));
   const n=cum.length-1, h=p.hist, exp=k=>base+h.mean*f*k, band=k=>2*(h.sd||0)*f*Math.sqrt(k);
   const vals=cum.concat([exp(n)+band(n),exp(n)-band(n),0]), mn=Math.min(...vals), mx=Math.max(...vals), pad=(mx-mn)*0.06||1, xs=sc(0,n,L,W-R), ys=sc(mn-pad,mx+pad,H-B,T);
   let g=yAxis(ys,ticks(mn-pad,mx+pad,4),L,R,W,v=>shortNum(v,1));
@@ -1298,28 +1351,30 @@ function jChart(p){
   g+=`<polyline class="ln muted" style="stroke-dasharray:5 4" points="${xs(0)},${ys(exp(0))} ${xs(n)},${ys(exp(n))}"/>`;
   g+=`<polyline class="ln zone" points="${cum.map((v,k)=>`${xs(k)},${ys(v)}`).join(' ')}"/>`;
   [0,Math.floor(n/2),n].forEach(k=>g+=`<text x="${xs(k)}" y="${H-B+14}" text-anchor="middle">${k+off}</text>`);
-  for(let k=1;k<=n;k+=Math.max(1,Math.floor(n/40))) g+=`<rect x="${xs(k)-5}" y="${T}" width="10" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`الصفقة ${k+off} · ${hhmmss(tr[k-1].t1)}\nنتيجتها ${signed(tr[k-1].pnl*f,p.pw?2:3)}${p.pw?' دولار':''} (${{spike:'انفجار',stop:p.pw?'تصفية':'وقف',time:'انتهاء المدة'}[tr[k-1].why]})\nالتراكمي ${signed(cum[k],2)} · المتوقع ${signed(exp(k),2)}`)}"/>`;
+  for(let k=1;k<=n;k+=Math.max(1,Math.floor(n/40))) g+=`<rect x="${xs(k)-5}" y="${T}" width="10" height="${H-B-T}" fill="transparent" class="hit" data-tip="${esc(`الصفقة ${k+off} · ${hhmmss(tr[k-1].t1)}\nنتيجتها ${signed(tr[k-1].pnl*f,usdPlan(p)?2:3)}${usdPlan(p)?' دولار':''} (${p.en?`دخول ${tr[k-1].z+1}، `:''}${{spike:'انفجار',target:'هدف',stop:p.pw?'تصفية':'وقف',time:'انتهاء المدة'}[tr[k-1].why]})\nالتراكمي ${signed(cum[k],2)} · المتوقع ${signed(exp(k),2)}`)}"/>`;
   return svgWrap(W,H,g,'الربح التراكمي مقابل المتوقع');
 }
 function renderJournal(){
   const live=S.mode==='live';
   $('jDemoNote').hidden=live; $('jAdd').disabled=!live;
-  $('jEmpty').hidden=J.plans.length>0;
+  $('jEmpty').hidden=J.plans.length>0; renderZoneSum();
   const list=$('jList'); list.querySelectorAll('[data-plan]').forEach(n=>n.remove());
   for(const p of J.plans){
     const v=jVerdict(p), a=p.agg, h=p.hist, st=stores.get(p.sym), o=p.state&&p.state.open;
     let openVal='—', openSub=p.stopped?'الخطة متوقفة':EXCLUDED.test(p.sym)?'توقفت: حُذف المؤشر من الموقع':'لا صفقة مفتوحة';
     if(!p.stopped && o && st && st.P.length){ const dirT=(p.dir==='spike'?1:-1)*dirOf(p.sym); const g=dirT*(st.P[st.P.length-1]-o.ep); openVal=p.pw?usdS((g-p.cost)*p.pw.usd,1):signed(g,2); openSub=`مفتوحة منذ ${fmtInt(o.held)} تك (ربح عائم)`; }
+    if(!p.stopped&&p.en&&st&&st.P.length){ const O=enOpen(p); if(O.length){ openVal=usdS(O.reduce((x,q)=>x+(dirOf(p.sym)*(st.P[st.P.length-1]-q.ep)-p.cost)*p.en.usd,0),1); openSub=`مفتوحة: ${O.map(q=>`دخول ${q.z+1}`).join('، ')} (ربح عائم)`; } }
     const sec=document.createElement('section'); sec.className='card'; sec.dataset.plan=p.id;
     const k=[['صفقات منذ البدء',`${fmtInt(a.n)}${p.voids?` · ${p.voids} أُلغيت لفجوة`:''}`],['الربح التراكمي',signed(a.sum+(0),2)],['متوسط الصفقة: فعلي · متوقع',`${signed(a.mean,3)} · ${signed(h.mean,3)}`],['نسبة الربح: فعلي · متوقع',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(h.win,0)}`],['الصفقة الحالية',openVal,openSub]];
     if(p.pw) k.splice(0,4,['صفقات منذ البدء',`${fmtInt(a.n)}`,p.voids?`${p.voids} أُلغيت لفجوة`:''],['اصطاد الانفجار: فعلي · موعود',`${pct(a.n?(a.hits||0)/a.n:NaN,0)} · ${pct(p.pw.p,0)}`,`تصفيات: ${a.stops||0}`],['الرصيد التراكمي',usdS(a.sum*p.pw.usd,1)],['متوسط الصفقة: فعلي · متوقع',`${usdS(a.mean*p.pw.usd,1)} · ${usdS(h.mean*p.pw.usd,1)}`]);
-    const head=p.pw?`${esc(prettySym(p.sym))} · الصياد الصبور ${pct(p.pw.p,0)} · ×${p.pw.M} · رهان ${usdS(p.pw.stake)} · انتظار حتى ${fmtWait(p.K)}`:'';
+    if(p.en) k.splice(0,5,['صفقات منذ البدء',`${fmtInt(a.n)}`,p.voids?`${p.voids} أُلغيت لفجوة`:''],['النجاح: فعلي · موعود',`${pct(a.n?a.wins/a.n:NaN,0)} · ${pct(p.en.win,0)}`,(a.z||[]).some(q=>q.n)?a.z.map((q,z)=>`دخول ${z+1}: ${q.w} من ${q.n}`).join(' · '):''],['الرصيد التراكمي',usdS(a.sum*p.en.usd,1)],['متوسط الصفقة: فعلي · متوقع',`${usdS(a.mean*p.en.usd,1)} · ${usdS(h.mean*p.en.usd,1)}`],['الصفقات الحالية',openVal,openSub]);
+    const head=p.en?`${esc(prettySym(p.sym))} · مناطق الدخول · ${ENTRY.find(e=>e.k===p.en.k).t} · ×${p.en.M} · رهان ${usdS(p.en.stake)} لكل صفقة`:p.pw?`${esc(prettySym(p.sym))} · الصياد الصبور ${pct(p.pw.p,0)} · ×${p.pw.M} · رهان ${usdS(p.pw.stake)} · انتظار حتى ${fmtWait(p.K)}`:'';
     sec.innerHTML=`<div class="card-head"><h3>${head||`${esc(prettySym(p.sym))} · ${p.dir==='spike'?'مع الانفجار':'ضد الانفجار'} · ${esc(ruleName(p))}${p.rule==='wait'?` (≥ ${fmtInt(p.tssThr)} تك، ${p.waitPct}%)`:''} · K ${fmtInt(p.K)}${p.stop>0?` · وقف ${p.stop}`:''} · تكلفة ${fmt(p.cost,p.cost?3:0)}`}</h3>
-      <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · ${p.pw?'المتوقع: خسارة العمولة':`التوقع من ${fmtInt(h.n)} صفقة تاريخية`}</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
+      <div class="toolbar"><span class="muted small">بدأت ${ago(p.createdAt)} · ${usdPlan(p)?'المتوقع: خسارة العمولة':`التوقع من ${fmtInt(h.n)} صفقة تاريخية`}</span>${p.stopped?'':`<button type="button" class="btn" data-act="stop">إيقاف</button>`}<button type="button" class="btn" data-act="csv">CSV</button><button type="button" class="btn" data-act="del">حذف</button></div></div>
       <div class="verdict" data-v="${v.cls}">${v.cls==='edge'?ICON_EDGE:ICON_OK}<div><b>${esc(v.t)}</b><p>${esc(v.b)}</p></div></div>
       <section class="kpis">${k.map(x=>`<div class="kpi"><span class="lab">${esc(x[0])}</span><span class="val" style="font-size:1rem">${esc(x[1])}</span>${x[2]?`<span class="sub">${esc(x[2])}</span>`:''}</div>`).join('')}</section>
       <div class="figure scroll" dir="ltr">${jChart(p)}</div>
-      <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الربح التراكمي الفعلي</span><span><i class="sw dash" style="border-color:var(--muted)"></i>${p.pw?'المتوقع (العمولة)':'ما توقعه التاريخ'}</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>نطاق ±2σ حول التوقع</span></div>`;
+      <div class="legend"><span><i class="sw line" style="background:var(--zone)"></i>الربح التراكمي الفعلي</span><span><i class="sw dash" style="border-color:var(--muted)"></i>${usdPlan(p)?'المتوقع (العمولة)':'ما توقعه التاريخ'}</span><span><i class="sw" style="background:color-mix(in srgb,var(--band) 22%,transparent)"></i>نطاق ±2σ حول التوقع</span></div>`;
     list.appendChild(sec);
   }
 }
@@ -1327,7 +1382,7 @@ function jAct(e){
   const b=e.target.closest('[data-plan] [data-act]'); if(!b) return false; const id=b.closest('[data-plan]').dataset.plan, i=J.plans.findIndex(p=>p.id===id); if(i<0) return true; const p=J.plans[i];
   if(b.dataset.act==='stop'){ p.stopped=true; }
   else if(b.dataset.act==='del'){ if(!confirm('حذف هذه الخطة وكل صفقاتها؟')) return true; J.plans.splice(i,1); }
-  else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks'+(p.pw?',pnl_usd':'')]; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].concat(p.pw?[(t.pnl*p.pw.usd).toFixed(3)]:[]).join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
+  else if(b.dataset.act==='csv'){ const lines=['entry_utc,exit_utc,pnl,exit_reason,hold_ticks'+(usdPlan(p)?',pnl_usd':'')+(p.en?',zone':'')]; p.trades.forEach(t=>lines.push([new Date(t.t0*1000).toISOString(),new Date(t.t1*1000).toISOString(),t.pnl,t.why,t.hold].concat(usdPlan(p)?[(t.pnl*usdPlan(p).usd).toFixed(3)]:[],p.en?[t.z+1]:[]).join(','))); saveFile(`paper-${p.sym}-${p.id}.csv`,lines.join('\n')); return true; }
   jSave(); renderJournal(); return true;
 }
 
@@ -1544,6 +1599,8 @@ if(!['entry','turn'].includes(S.layer)) S.layer='entry';
 $('layerSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-l]'); if(!b) return; S.layer=b.dataset.l; save(); const st=cur(); if(st&&st.P.length) try{ drawTurnLines(st); }catch(err){} renderEntry(); });
 $('tmSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const st=cur(); Turn.mode=b.dataset.m; if(Turn.mode==='now'&&st&&st.P.length) Turn.now={sym:st.sym,p:st.P[st.P.length-1],t:st.T[st.T.length-1]}; if(st){ try{ drawTurnLines(st); }catch(err){} renderTurn(); } });
 $('pwTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-pw]'); if(b) recordPatient([b.dataset.pw]); });
+$('enRec').addEventListener('click',()=>recordZones([S.symbol]));
+$('enAll').addEventListener('click',()=>recordZones(S.symbols));
 $('pwAll').addEventListener('click',()=>recordPatient(S.symbols));
 $('pwSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.pwP=+b.dataset.p; save(); renderPatient(); } });
 if(![.8,.9,.95].includes(S.pwP)) S.pwP=.95; if(!(S.pwStake>=1)) S.pwStake=10;
@@ -1596,7 +1653,7 @@ $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $(
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun};
+if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

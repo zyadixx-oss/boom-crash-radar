@@ -289,3 +289,6 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
   #enTable tbody tr td:first-child{border-bottom:0;padding-bottom:0}
 }
 @media (max-width:640px){ #tradesTest th{white-space:normal} #tradesTest th,#tradesTest td{padding-inline:6px} }
+#enBar{margin-top:4px;flex-wrap:wrap}
+#jzTable tr.tot td{border-bottom:1px solid var(--line-2,var(--line));background:color-mix(in srgb,var(--ink) 4%,transparent)}
+@media (max-width:640px){ #jzTable th,#jzTable td{padding-inline:6px} }
