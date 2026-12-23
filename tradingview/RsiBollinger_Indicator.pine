@@ -1,0 +1,127 @@
+//@version=6
+// RSI + Bollinger candidates for Deriv Crash 500 (works on every Boom and Crash symbol).
+// L? = close crosses above the lower band while RSI crosses above its buy level.
+// S? = close crosses below the upper band while RSI crosses below its sell level.
+// Marks appear only when a candle has closed. No higher-timeframe requests, no negative offsets, so nothing repaints.
+// The question mark is deliberate: a candidate, not a proven edge.
+indicator("مرشحات RSI + Bollinger | Crash 500", "RSI+BB L?/S?", overlay = true, max_labels_count = 500)
+
+const string P_AUTO = "تلقائي حسب الفريم"
+const string P_ORIG = "الأصلي: RSI 6، BB 200، 2.0، 50/50"
+const string P_M2   = "M2: RSI 6، BB 60، 1.5، 50/50"
+const string P_M15  = "M15: RSI 6، BB 150، 2.5، 30/70"
+const string P_M30  = "M30: RSI 10، BB 200، 1.5، 50/50"
+const string P_USER = "مخصص"
+
+const string G1 = "الإعداد"
+const string G2 = "القيم المخصصة (تعمل مع «مخصص»)"
+const string G3 = "الرسم"
+
+string presetIn = input.string(P_AUTO, "الإعداد المسبق", options = [P_AUTO, P_ORIG, P_M2, P_M15, P_M30, P_USER], group = G1, tooltip = "التلقائي يختار إعداد M2 أو M15 أو M30 على فريمه، والأصلي على بقية الفريمات.")
+int    windowIn = input.int(0, "أقصى فرق بين العبورين (شموع)", minval = 0, maxval = 20, group = G1, tooltip = "0 = عبور السعر وعبور RSI على الشمعة نفسها، وهو الشرط الأصلي.")
+float  srcIn    = input.source(close, "المصدر", group = G1)
+
+int    rsiUser  = input.int(6, "RSI Length", minval = 1, group = G2)
+int    bbUser   = input.int(200, "Bollinger Length (SMA)", minval = 2, group = G2)
+float  sdUser   = input.float(2.0, "StdDev", minval = 0.1, step = 0.1, group = G2)
+float  buyUser  = input.float(50, "RSI Buy", minval = 1, maxval = 99, group = G2)
+float  sellUser = input.float(50, "RSI Sell", minval = 1, maxval = 99, group = G2)
+
+bool   bandsIn  = input.bool(true, "ارسم النطاقات", group = G3)
+bool   marksIn  = input.bool(true, "ارسم علامات L? وS?", group = G3)
+bool   panelIn  = input.bool(true, "لوحة المعلومات", group = G3)
+color  upCol    = input.color(#0B8A5F, "شراء", group = G3)
+color  dnCol    = input.color(#D23C3C, "بيع", group = G3)
+color  bbCol    = input.color(#4F6FA0, "النطاق", group = G3)
+
+//── Settings in use
+int    tfSec  = timeframe.in_seconds()
+string preset = presetIn != P_AUTO ? presetIn : tfSec == 120 ? P_M2 : tfSec == 900 ? P_M15 : tfSec == 1800 ? P_M30 : P_ORIG
+
+int   rsiLen = switch preset
+    P_M30  => 10
+    P_USER => rsiUser
+    => 6
+int   bbLen = switch preset
+    P_M2   => 60
+    P_M15  => 150
+    P_USER => bbUser
+    => 200
+float bbMult = switch preset
+    P_M2   => 1.5
+    P_M15  => 2.5
+    P_M30  => 1.5
+    P_USER => sdUser
+    => 2.0
+float rsiBuy = switch preset
+    P_M15  => 30.0
+    P_USER => buyUser
+    => 50.0
+float rsiSell = switch preset
+    P_M15  => 70.0
+    P_USER => sellUser
+    => 50.0
+
+//── Calculation (ta.rsi needs a fixed length per script run; the preset is an input, so it is fixed)
+float rsi   = ta.rsi(srcIn, rsiLen)
+float basis = ta.sma(srcIn, bbLen)
+float dev   = bbMult * ta.stdev(srcIn, bbLen)
+float upper = basis + dev
+float lower = basis - dev
+
+bool pxUp  = ta.crossover(srcIn, lower)
+bool pxDn  = ta.crossunder(srcIn, upper)
+bool rsiUp = ta.crossover(rsi, rsiBuy)
+bool rsiDn = ta.crossunder(rsi, rsiSell)
+
+// Bars since each cross. With a window of 0 both must happen on this very candle.
+int pxUpAgo  = nz(ta.barssince(pxUp), 1000000)
+int pxDnAgo  = nz(ta.barssince(pxDn), 1000000)
+int rsiUpAgo = nz(ta.barssince(rsiUp), 1000000)
+int rsiDnAgo = nz(ta.barssince(rsiDn), 1000000)
+
+bool longSig  = barstate.isconfirmed and (pxUp or rsiUp) and pxUpAgo <= windowIn and rsiUpAgo <= windowIn
+bool shortSig = barstate.isconfirmed and (pxDn or rsiDn) and pxDnAgo <= windowIn and rsiDnAgo <= windowIn
+
+//── Drawing
+plot(bandsIn ? basis : na, "الوسط (SMA)", color.new(bbCol, 35))
+plUp = plot(bandsIn ? upper : na, "الحد العلوي", bbCol)
+plLo = plot(bandsIn ? lower : na, "الحد السفلي", bbCol)
+fill(plUp, plLo, color.new(bbCol, 92), "تعبئة النطاق")
+plotshape(marksIn and longSig, "L?", shape.labelup, location.belowbar, upCol, text = "L?", textcolor = color.white, size = size.tiny)
+plotshape(marksIn and shortSig, "S?", shape.labeldown, location.abovebar, dnCol, text = "S?", textcolor = color.white, size = size.tiny)
+
+//── Panel
+var int    nLong    = 0
+var int    nShort   = 0
+var string lastSig  = "لا يوجد"
+if longSig
+    nLong += 1
+    lastSig := "L? عند " + str.tostring(close, format.mintick)
+if shortSig
+    nShort += 1
+    lastSig := "S? عند " + str.tostring(close, format.mintick)
+
+if panelIn and barstate.islast
+    var table t = table.new(position.top_right, 2, 7, bgcolor = color.new(#0F141B, 10), border_width = 1, border_color = color.new(#7F8A9B, 70))
+    bool known = str.contains(str.upper(syminfo.ticker), "CRASH") or str.contains(str.upper(syminfo.ticker), "BOOM")
+    table.cell(t, 0, 0, "الإعداد", text_color = #7F8A9B, text_halign = text.align_right)
+    table.cell(t, 1, 0, preset, text_color = color.white, text_halign = text.align_right)
+    table.cell(t, 0, 1, "RSI", text_color = #7F8A9B, text_halign = text.align_right)
+    table.cell(t, 1, 1, str.tostring(rsi, "0.0") + "  (" + str.tostring(rsiBuy) + "/" + str.tostring(rsiSell) + ")", text_color = color.white, text_halign = text.align_right)
+    table.cell(t, 0, 2, "آخر مرشح", text_color = #7F8A9B, text_halign = text.align_right)
+    table.cell(t, 1, 2, lastSig, text_color = color.white, text_halign = text.align_right)
+    table.cell(t, 0, 3, "عدد L? / S?", text_color = #7F8A9B, text_halign = text.align_right)
+    table.cell(t, 1, 3, str.tostring(nLong) + " / " + str.tostring(nShort), text_color = color.white, text_halign = text.align_right)
+    table.cell(t, 0, 4, "تنبيه", text_color = #7F8A9B, text_halign = text.align_right)
+    table.cell(t, 1, 4, "مرشح للدراسة، وليس ميزة ربحية مثبتة", text_color = #F0A020, text_halign = text.align_right)
+    if not known
+        table.cell(t, 0, 5, "الرمز", text_color = #7F8A9B, text_halign = text.align_right)
+        table.cell(t, 1, 5, "صُمم لمؤشرات Boom وCrash من Deriv", text_color = #F0A020, text_halign = text.align_right)
+    if bar_index < bbLen
+        table.cell(t, 0, 6, "البيانات", text_color = #7F8A9B, text_halign = text.align_right)
+        table.cell(t, 1, 6, "الشموع أقل من طول بولينجر", text_color = #F0A020, text_halign = text.align_right)
+
+//── Alerts: create them with "Once Per Bar Close"
+alertcondition(longSig, "مرشح شراء L?", "L? على {{ticker}} فريم {{interval}} عند {{close}}. مرشح غير مثبت، وليس أمر تداول.")
+alertcondition(shortSig, "مرشح بيع S?", "S? على {{ticker}} فريم {{interval}} عند {{close}}. مرشح غير مثبت، وليس أمر تداول.")
