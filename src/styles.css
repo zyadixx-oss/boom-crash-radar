@@ -292,3 +292,18 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 #enBar{margin-top:4px;flex-wrap:wrap}
 #jzTable tr.tot td{border-bottom:1px solid var(--line-2,var(--line));background:color-mix(in srgb,var(--ink) 4%,transparent)}
 @media (max-width:640px){ #jzTable th,#jzTable td{padding-inline:6px} }
+#hkTable tr.on td{background:var(--zone-soft)}
+.linkish{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+#hkBar{margin-top:8px;flex-wrap:wrap} #hkBar a.btn{text-decoration:none}
+@media (max-width:640px){
+  #hkTable,#hkTable thead,#hkTable tbody{display:block;min-width:0;width:100%}
+  #hkTable tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.8fr)}
+  #hkTable th:first-child{display:none}
+  #hkTable tbody td:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}
+  #hkTable td[colspan="3"]{grid-column:span 3} #hkTable td[colspan="4"],#hkTable td[colspan="5"]{grid-column:1/-1}
+  #hkTable th,#hkTable td{padding-inline:6px} #hkTable td.n{font-size:.76rem}
+  #hkTable th{white-space:normal}
+}
+#hkNow{grid-template-columns:repeat(4,minmax(0,1fr))}
+#hkNow .val{font-size:1.05rem}
+@media (max-width:640px){ #hkNow{grid-template-columns:repeat(2,minmax(0,1fr))} }

@@ -40,15 +40,15 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 /* ---------------- state ---------------- */
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
-  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'entry', cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
+  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'hunter', hkP:.95, hkSeen:false, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
-  alerts:{hot:false,spike:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
+  alerts:{hot:false,spike:true,hunt:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
 function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,version:0,analyzing:false,pendingAnalyze:false,since:0,live:null,loaded:false,buffer:null,prevState:'none',tssAlerted:false,targetDepth:SCAN_DEPTH,extending:false}; }
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','cost','realCost','deepAuto','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -149,6 +149,7 @@ function onTick(st,epoch,quote){
   if(st.flash){ st.flash=false; const R=rowEls(st.sym); if(R && S.view==='board'){ R.tr.classList.remove('flash'); void R.tr.offsetWidth; R.tr.classList.add('flash'); } }
   if(st.live && Date.now()>S.armedAt && st.A){
     if(start) fireAlert(st,'spike',`انفجار ${signed(st.live.lastSpike?st.live.lastSpike.size:NaN,2)} بعد ${fmtInt(prevGap(st))} تك`);
+    if(!spike&&m>1&&st.sp[m-2]&&S.alerts.hunt&&(!S.alerts.onlyCur||st.sym===S.symbol)){ const J=turnJ(st); if(fin(J)) fireAlert(st,'hunt',`إشارة الصياد: ${dirOf(st.sym)>0?'شراء':'بيع'} عند ${fmt(quote,st.dec)} · وقف ${fmt(quote-dirOf(st.sym)*hkDepth(S.hkP)*J,st.dec)}`); }
     const s=st.live.state;
     const nowMs=Date.now();
     if(s==='hot' && st.prevState!=='hot' && nowMs-(st.lastHotAlert||0)>120000){ st.lastHotAlert=nowMs; fireAlert(st,'hot',`دخل المنطقة الساخنة · احتمال ${pct(st.live.prob)} للانفجار خلال ${S.H} تك حسب النموذج`); }
@@ -641,6 +642,8 @@ function renderChart(keep){
   const range=(keep&&!symChanged&&chartDrawn===S.chartMode)?chart.timeScale().getVisibleLogicalRange():null, active=S.chartMode==='tick'?lineS:candS, oldLen=range?active.data().length:0;
   chartDrawn=S.chartMode;
   const pf=preFlags(st);
+  // replacing data that live updates have touched makes the library throw while painting and lose the visible range; start from empty series
+  lineS.setData([]); candS.setData([]); preS.setData([]); hotS.setData([]);
   const prec={type:'price',precision:st.dec,minMove:Math.pow(10,-st.dec)};
   const markers=[]; const pos=isBoom(st.sym)?'belowBar':'aboveBar', shape=isBoom(st.sym)?'arrowUp':'arrowDown';
   if(S.chartMode==='tick'){
@@ -648,7 +651,7 @@ function renderChart(keep){
     for(let i=a;i<n;i++){ line.push({time:st.T[i],value:st.P[i]}); if(pf[i]) pre.push({time:st.T[i],value:1,color:preCol}); if(st.hot[i]) hot.push({time:st.T[i],value:1,color:hotCol}); }
     lineS.applyOptions({visible:true,priceFormat:prec}); candS.applyOptions({visible:false});
     lineS.setData(line); candS.setData([]); preS.setData(pre); hotS.setData(hot);
-    for(const e of st.ev) if(e>=a) markers.push({time:st.T[e],position:pos,color:spCol,shape,size:1});
+    if(S.layer==='hunter') markers.push(...hkMarkers(st,st.T[a])); else for(const e of st.ev) if(e>=a) markers.push({time:st.T[e],position:pos,color:spCol,shape,size:1});
     for(let i=Math.max(1,a);i<n;i++) if(st.T[i]-st.T[i-1]>GAP_S) markers.push({time:st.T[i],position:'aboveBar',color:css('--muted'),shape:'square',size:1,text:'فجوة'});
     markers.sort((x,y)=>x.time-y.time);
     lineS.setMarkers(markers.slice(-600)); candS.setMarkers([]);
@@ -662,7 +665,8 @@ function renderChart(keep){
     if(cb!==null) pushC();
     candS.applyOptions({visible:true,priceFormat:prec}); lineS.applyOptions({visible:false});
     candS.setData(c); lineS.setData([]); preS.setData(pre); hotS.setData(hot);
-    let lastB=null; for(const e of st.ev){ const b=bucketOf(st.T[e]); if(b!==lastB){ markers.push({time:b,position:pos,color:spCol,shape,size:1}); lastB=b; } }
+    if(S.layer==='hunter') markers.push(...hkMarkers(st,st.T[0]).sort((x,y)=>x.time-y.time));
+    let lastB=null; if(S.layer!=='hunter') for(const e of st.ev){ const b=bucketOf(st.T[e]); if(b!==lastB){ markers.push({time:b,position:pos,color:spCol,shape,size:1}); lastB=b; } }
     candS.setMarkers(markers.slice(-600)); lineS.setMarkers([]);
   }
   try{ drawTurnLines(st); }catch(e){} renderTurn();
@@ -697,7 +701,7 @@ function turnScoreOf(st){ const J=turnJ(st); if(!fin(J)) return null; const c=tu
 function turnScoreAll(){ const o={n:0,hit:TURN_P.map(()=>0)}; for(const sym of S.symbols){ const st=stores.get(sym), r=st&&turnScoreOf(st); if(r){ o.n+=r.n; r.hit.forEach((h,i)=>o.hit[i]+=h); } } return o; }
 function drawTurnLines(st){
   for(const [ser,l] of Turn.lines) try{ ser.removePriceLine(l); }catch(e){}
-  Turn.lines=[]; Turn.y80=NaN; Turn.ys=[]; if(S.layer==='entry'){ drawEntryLines(st); return; } const J=turnJ(st), a=turnAnchor(st); if(!fin(J)||!a) return;
+  Turn.lines=[]; Turn.y80=NaN; Turn.ys=[]; if(S.layer==='entry'){ drawEntryLines(st); return; } if(S.layer==='hunter'){ drawHunterLines(st); return; } const J=turnJ(st), a=turnAnchor(st); if(!fin(J)||!a) return;
   const ser=S.chartMode==='tick'?lineS:candS, z=turnZones(st.sym,a.p,J), col=css('--zone'); Turn.y80=z[1].y;
   z.forEach((q,i)=>Turn.lines.push([ser,ser.createPriceLine({price:q.y,color:rgba(col,[1,.75,.5][i]),lineWidth:i?1:2,lineStyle:2,axisLabelVisible:true,title:`${Math.round(q.p*100)}%`})]));
 }
@@ -748,6 +752,65 @@ function drawEntryLines(st){
   const b=css('--band'); q.rows.filter(r=>r.i<3).forEach(r=>add(r.top,b,`دخول ${r.i+1}`,r.inn?2:1,r.inn?0:2)); add(q.rows[2].bot,rgba(b,.5),'نهاية 3',1,2);
   const c=q.cur; if(c){ add(c.tp,css('--up'),'هدف',2,1); add(c.sl,css('--down'),'وقف',2,1); Turn.ys=[c.tp,c.sl]; }
 }
+/* ---------------- the hunter indicator ----------------
+   Signal: enter at the first tick after a spike ends, hold to the next spike, stop at depth D = -J ln(1-p).
+   Depth below the entry is exponential with mean J, so the next spike comes before the stop with probability p, whenever it comes.
+   It never repaints: every signal uses past ticks only. The expected result of a trade is minus the commission. */
+const HK_P=[.8,.9,.95], hkCache=new Map(), hkStop=new Map(), hkDepth=p=>-Math.log(1-p);
+function hkRun(st,J,D){
+  const P=st.P,T=st.T,sp=st.sp,s=dirOf(st.sym),n=P.length,tr=[]; let o=null, armed=false;
+  for(let i=1;i<n;i++){
+    if(T[i]-T[i-1]>GAP_S){ o=null; armed=false; }
+    if(sp[i]){ const end=i+1>=n||!sp[i+1]; if(o&&end){ tr.push({t0:o.t,t1:T[i],p0:o.p,p1:P[i],why:'caught',g:s*(P[i]-o.p)/J}); o=null; } armed=true; continue; }
+    if(o){ const g=s*(P[i]-o.p)/J; if(g<=-D){ tr.push({t0:o.t,t1:T[i],p0:o.p,p1:P[i],why:'stop',g}); o=null; } }
+    else if(armed){ armed=false; o={t:T[i],p:P[i]}; }
+  }
+  return {tr,open:o};
+}
+function hkOf(st){
+  const J=turnJ(st); if(!fin(J)||!st.P.length) return null; const p=S.hkP, D=hkDepth(p), s=dirOf(st.sym), px=st.P[st.P.length-1], last=st.sp[st.sp.length-1];
+  let c=hkCache.get(st.sym); const key=[p,st.ev.length,last,st.T[0]].join();
+  if(!c||c.key!==key||c.A!==st.A||(c.open&&s*(c.open.p-px)/J>=D)){
+    const r=hkRun(st,J,D); c={key,A:st.A,J,...r,n:r.tr.length,hit:r.tr.filter(t=>t.why==='caught').length,win:r.tr.filter(t=>t.g>0).length}; hkCache.set(st.sym,c);
+    // the stop of a trade that is open stays where it was announced, even if the average spike is re-estimated meanwhile
+    if(c.open){ const k=st.sym+p+c.open.t; if(!hkStop.has(k)) hkStop.set(k,c.open.p-s*D*J); c.open.stop=hkStop.get(k); }
+  }
+  const pc=Costs.pctOf(st.sym), mult=Costs.multOf(st.sym); let M=0; if(fin(pc)&&mult) mult.forEach((m,i)=>{ if(m*(D*1.02*J/px+pc)<.9-.1*i&&m>M) M=m; });
+  const o=c.open, left=o?Math.max(0,s*(px-o.stop)/J):NaN;
+  return {...c,p,D,s,px,M,usd:M*S.pwStake/px,pc,share:pc*px/J,chance:o?1-Math.exp(-left):NaN,left};
+}
+function renderHunter(){
+  const tb=$('hkTable').tBodies[0]; document.querySelectorAll('#hkSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===S.hkP)));
+  const L=S.symbols.map(y=>stores.get(y)).filter(Boolean).map(st=>({st,q:st.A&&st.loaded?hkOf(st):null}));
+  if(!L.some(x=>x.q)){ tb.innerHTML='<tr><td colspan="5" class="muted">بانتظار تحليل المؤشرات…</td></tr>'; $('hkNow').innerHTML=''; $('hkMoney').textContent=''; return; }
+  let n=0,hit=0,win=0;
+  tb.innerHTML=L.map(({st,q})=>{ const nm=`<button type="button" class="linkish" data-hk="${esc(st.sym)}">${esc(prettySym(st.sym))}</button>`; if(!q) return `<tr><td>${nm}</td><td colspan="4" class="muted">قيد التحميل</td></tr>`;
+    n+=q.n; hit+=q.hit; win+=q.win; const f=v=>fmt(v,st.dec), o=q.open;
+    return `<tr${st.sym===S.symbol?' class="on"':''}><td>${nm} ${o?`<span class="tagp hot">${q.s>0?'شراء':'بيع'}</span>`:'<span class="tagp">انتظر الانفجار</span>'}</td>${o?`<td class="n">${f(o.p)}</td><td class="n neg">${f(o.stop)}</td><td class="n">${pct(q.chance,0)}</td>`:'<td colspan="3" class="muted">الإشارة التالية بعد الانفجار القادم</td>'}<td class="n">${q.n?`${fmtInt(q.hit)}/${fmtInt(q.n)}`:'—'}</td></tr>`; }).join('');
+  const st=cur(), q=st&&st.A&&st.loaded?hkOf(st):null, el=$('hkNow');
+  if(q){ const f=v=>fmt(v,st.dec), o=q.open;
+    const k=o?[['الإشارة',q.s>0?'شراء مفتوح':'بيع مفتوح',`منذ ${fmtDur(st.T[st.T.length-1]-o.t)}`],['سعر الدخول',f(o.p),`السعر الآن ${f(q.px)}`],['وقف الخسارة',f(o.stop),`يبعد ${f(Math.abs(q.px-o.stop))}`],['فرصة الصيد قبل الوقف',pct(q.chance,0),`كانت ${pct(q.p,0)} عند الدخول`]]
+      :[['الإشارة','انتظر','لا صفقة مفتوحة'],['الدخول القادم','بعد الانفجار القادم','مع أول تك بعد انتهائه']];
+    el.innerHTML=k.map(x=>`<div class="kpi"><span class="lab">${x[0]}</span><span class="val">${x[1]}</span><span class="sub">${x[2]}</span></div>`).join('');
+  } else el.innerHTML='';
+  $('hkMoney').innerHTML=(n?`<b>جاء الانفجار قبل الوقف في ${pct(hit/n,0)} من الإشارات</b> (${fmtInt(hit)} من ${fmtInt(n)} في التاريخ المحفوظ للمؤشرات العشرة، والموعود ${pct(S.hkP,0)}). ربحت ${pct(win/n,0)} من الصفقات قبل العمولة. `:'')
+    +(q&&q.M?`على ${esc(prettySym(st.sym))} برهان ${usdS(S.pwStake)} ومضاعف ×${q.M}: أقصى خسارة نحو ${usdS(-(q.D*q.J+q.pc*q.px)*q.usd)}، و<b>المتوقع للصفقة ${usdS(-q.pc*q.px*q.usd)}</b>، وهو العمولة.`:'');
+}
+const fmtDur=x=>x<60?`${Math.round(x)} ث`:x<5400?`${Math.round(x/60)} دقيقة`:`${fmt(x/3600,1)} ساعة`;
+/* entries, catches and stops of the last trades as chart markers, plus the open trade's entry and stop lines */
+let hkDrawn='';
+function hkRedraw(){ const st=cur(); if(!st||!st.P.length||!chart||chartSym!==st.sym) return; const q=hkOf(st), k=q?[st.sym,q.p,q.n,q.open?q.open.t:0].join():''; if(k===hkDrawn) return; hkDrawn=k; dirty.chart=true; schedule(); }
+/* on candles the entry is shown on the bar after the spike bar: on the spike bar itself it would look as if it came first */
+function hkMarkers(st,from){
+  const q=hkOf(st); if(!q) return []; const tk=S.chartMode==='tick', at=t=>tk?t:bucketOf(t), lastB=tk?0:bucketOf(st.T[st.T.length-1]), en=t=>tk?t:Math.min(lastB,bucketOf(t)+ +S.chartMode), z=css('--zone'), up=css('--up'), dn=css('--down'), be=q.s>0?'belowBar':'aboveBar', ar=q.s>0?'arrowUp':'arrowDown', m=[];
+  for(const t of q.tr.slice(-150)){ if(t.t0>=from) m.push({time:en(t.t0),position:be,color:z,shape:ar,size:1,text:'دخول'}); if(t.t1>=from) m.push({time:at(t.t1),position:be==='belowBar'?'aboveBar':'belowBar',color:t.why==='caught'?up:dn,shape:t.why==='caught'?'circle':'square',size:1,text:t.why==='caught'?'صيد':'وقف'}); }
+  if(q.open&&q.open.t>=from) m.push({time:en(q.open.t),position:be,color:z,shape:ar,size:1,text:'دخول'});
+  return m;
+}
+function drawHunterLines(st){
+  const q=hkOf(st), o=q&&q.open; if(!o) return; const ser=S.chartMode==='tick'?lineS:candS, add=(price,color,title)=>Turn.lines.push([ser,ser.createPriceLine({price,color,title,lineWidth:2,lineStyle:1,axisLabelVisible:true})]);
+  add(o.p,css('--zone'),'دخول'); add(o.stop,css('--down'),'وقف'); Turn.ys=[o.p,o.stop];
+}
 function chartTick(st,spikeStart){
   if(!chart||S.view!=='analysis'||chartSym!==st.sym) return;
   const n=st.P.length, t=st.T[n-1], p=st.P[n-1], hotCol=rgba(css('--zone'),.42);
@@ -769,7 +832,7 @@ function showRange(secs){
 
 /* ---------------- KPIs + factors ---------------- */
 function renderKpis(){
-  if(S.view==='analysis'){ renderTurn(); renderEntry(); }
+  if(S.view==='analysis'){ renderTurn(); renderEntry(); renderHunter(); if(S.layer==='hunter') hkRedraw(); }
   const st=cur(); $('kSym').textContent=prettySym(S.symbol); $('kProbLab').textContent=`احتمال انفجار خلال ${S.H} تك`;
   if(!st||!st.P.length) return;
   const n=st.P.length, L=st.live||{}, A=st.A;
@@ -1531,7 +1594,7 @@ function fireAlert(st,kind,text){
 }
 const baseTitle=document.title;
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) document.title=baseTitle; });
-function beep(kind){ try{ if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)(); const t0=audio.currentTime; const tones=kind==='spike'?[880,1320]:kind==='hot'?[660]:[520];
+function beep(kind){ try{ if(!audio) audio=new (window.AudioContext||window.webkitAudioContext)(); const t0=audio.currentTime; const tones=kind==='hunt'?[990,990]:kind==='spike'?[880,1320]:kind==='hot'?[660]:[520];
   tones.forEach((f,i)=>{ const o=audio.createOscillator(), g=audio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.16); g.gain.exponentialRampToValueAtTime(0.25,t0+i*0.16+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.16+0.15); o.connect(g).connect(audio.destination); o.start(t0+i*0.16); o.stop(t0+i*0.16+0.16); }); }catch(e){} }
 function toast(text){ const el=document.createElement('div'); el.className='toast'; el.textContent=text; $('toasts').appendChild(el); while($('toasts').children.length>3) $('toasts').firstChild.remove(); setTimeout(()=>el.remove(),6000); }
 function renderAlertLog(){ $('alertLog').innerHTML=alertLog.length?alertLog.map(a=>`<li><time>${new Date(a.t).toLocaleTimeString('en-GB',{hour12:false})} · ${esc(prettySym(a.sym))}</time><span>${esc(a.text)}</span></li>`).join(''):'<li class="muted">لا توجد تنبيهات بعد.</li>'; }
@@ -1595,8 +1658,12 @@ $('kSlider').addEventListener('change',()=>save());
 $('costIn').addEventListener('change',e=>{ S.cost=Math.max(0,+e.target.value||0); save(); refreshStats(); });
 $('huntRun').addEventListener('click',runHunt);
 $('enSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-e]'); if(b){ S.entP=b.dataset.e; save(); renderEntry(); } });
-if(!['entry','turn'].includes(S.layer)) S.layer='entry';
-$('layerSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-l]'); if(!b) return; S.layer=b.dataset.l; save(); const st=cur(); if(st&&st.P.length) try{ drawTurnLines(st); }catch(err){} renderEntry(); });
+if(!HK_P.includes(S.hkP)) S.hkP=.95;
+if(!['entry','turn','hunter'].includes(S.layer)||!S.hkSeen){ S.layer='hunter'; S.hkSeen=true; }
+$('layerSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-l]'); if(!b) return; S.layer=b.dataset.l; save(); dirty.chart=true; schedule(); renderEntry(); });
+$('hkSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.hkP=+b.dataset.p; save(); renderHunter(); if(S.layer==='hunter'){ dirty.chart=true; schedule(); } } });
+$('hkTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-hk]'); if(b) setSymbol(b.dataset.hk); });
+$('hkRec').addEventListener('click',()=>recordPatient([S.symbol],S.hkP));
 $('tmSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const st=cur(); Turn.mode=b.dataset.m; if(Turn.mode==='now'&&st&&st.P.length) Turn.now={sym:st.sym,p:st.P[st.P.length-1],t:st.T[st.T.length-1]}; if(st){ try{ drawTurnLines(st); }catch(err){} renderTurn(); } });
 $('pwTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-pw]'); if(b) recordPatient([b.dataset.pw]); });
 $('enRec').addEventListener('click',()=>recordZones([S.symbol]));
@@ -1625,7 +1692,7 @@ $('closeDrawer').addEventListener('click',()=>openDrawer(false));
 $('scrim').addEventListener('click',()=>openDrawer(false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('drawer').hidden) openDrawer(false); });
 $('clearLog').addEventListener('click',()=>{ alertLog.length=0; renderAlertLog(); });
-[['alHot','hot'],['alSpike','spike'],['alTss','tss'],['alOnlyCur','onlyCur']].forEach(([id,k])=>{ $(id).checked=!!S.alerts[k]; $(id).addEventListener('change',e=>{ S.alerts[k]=e.target.checked; save(); }); });
+[['alHunt','hunt'],['alHot','hot'],['alSpike','spike'],['alTss','tss'],['alOnlyCur','onlyCur']].forEach(([id,k])=>{ $(id).checked=!!S.alerts[k]; $(id).addEventListener('change',e=>{ S.alerts[k]=e.target.checked; save(); }); });
 $('alTssPct').value=S.alerts.tssPct; $('alTssPct').addEventListener('change',e=>{ S.alerts.tssPct=Math.min(99,Math.max(50,+e.target.value||90)); save(); stores.forEach(st=>st.tssAlerted=false); });
 $('alSound').addEventListener('change',e=>{ S.alerts.sound=e.target.checked; if(S.alerts.sound){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume&&audio.resume(); }catch(_){ } } });
 $('alNotif').checked=!!S.alerts.notif;
@@ -1653,7 +1720,7 @@ $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $(
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun};
+if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

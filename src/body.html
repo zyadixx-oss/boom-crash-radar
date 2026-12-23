@@ -198,7 +198,7 @@
       <div class="card-head">
         <h2>حركة السعر والمناطق قبل الانفجار</h2>
         <div class="toolbar">
-          <div class="seg" role="group" aria-label="الخطوط على الشارت" id="layerSeg"><button type="button" data-l="entry" aria-pressed="true">مناطق الدخول</button><button type="button" data-l="turn" aria-pressed="false">خريطة الارتداد</button></div>
+          <div class="seg" role="group" aria-label="الخطوط على الشارت" id="layerSeg"><button type="button" data-l="hunter" aria-pressed="true">مؤشر الصياد</button><button type="button" data-l="entry" aria-pressed="false">مناطق الدخول</button><button type="button" data-l="turn" aria-pressed="false">خريطة الارتداد</button></div>
           <div class="seg" role="group" aria-label="نوع الرسم" id="modeSeg"><button type="button" data-mode="tick" aria-pressed="true">تك</button><button type="button" data-mode="60" aria-pressed="false">شموع 1د</button><button type="button" data-mode="300" aria-pressed="false">شموع 5د</button></div>
           <div class="seg" role="group" aria-label="مدى العرض" id="rangeSeg"><button type="button" data-range="300" aria-pressed="false">5 د</button><button type="button" data-range="900" aria-pressed="true">15 د</button><button type="button" data-range="3600" aria-pressed="false">ساعة</button><button type="button" data-range="0" aria-pressed="false">الكل</button></div>
         </div>
@@ -208,11 +208,21 @@
         <span><i class="sw" id="lgSpike"></i>انفجار مكتشف</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--pre) 32%,transparent)"></i>النافذة التي سبقت كل انفجار فعلي</span>
         <span><i class="sw" style="background:color-mix(in srgb,var(--zone) 55%,transparent)"></i>منطقة ساخنة حسب النموذج</span>
+        <span><i class="sw" style="background:var(--zone);border-radius:50%"></i>دخول وصيد مؤشر الصياد</span>
         <span><i class="sw dash" style="border-color:var(--band)"></i>مناطق الدخول</span>
         <span><i class="sw dash" style="border-color:var(--zone)"></i>خريطة الارتداد 50% / 80% / 95%</span>
       </div>
       <div class="chart-wrap" dir="ltr"><div id="chart"></div><div class="loading" id="loading">جارٍ تحميل التكات…</div></div>
       <div class="factors" id="factors" aria-live="polite"></div>
+    </section>
+    <section class="card" id="hunter">
+      <div class="card-head"><h3>مؤشر الصياد</h3><p>إشارة دخول قبل الانفجار، مع وقف محسوب</p>
+        <div class="seg" role="group" aria-label="نسبة الصيد المطلوبة" id="hkSeg"><button type="button" data-p="0.8" aria-pressed="false">80%</button><button type="button" data-p="0.9" aria-pressed="false">90%</button><button type="button" data-p="0.95" aria-pressed="true">95%</button></div></div>
+      <section class="kpis" id="hkNow" aria-live="off"></section>
+      <p id="hkMoney"></p>
+      <div class="tbl-wrap"><table id="hkTable"><thead><tr><th>المؤشر</th><th>الدخول</th><th>الوقف</th><th>الفرصة الآن</th><th>صاد</th></tr></thead><tbody></tbody></table></div>
+      <div class="toolbar" id="hkBar"><button type="button" class="btn" id="hkRec">سجّله ورقياً</button><a class="btn" id="hkMt5" href="https://zyadixx-oss.github.io/boom-crash-radar/mt5/BoomCrashHunter.mq5" download target="_blank" rel="noopener">نسخة MetaTrader 5</a></div>
+      <p class="muted small">يدخل مع أول تك بعد نهاية كل انفجار، ويبقى حتى الانفجار التالي أو الوقف. الوقف محسوب بحيث يأتي الانفجار قبله بالنسبة التي تختارها، والإشارة لا تتغير بعد ظهورها. <strong>المؤشر لا يعرف موعد الانفجار، وليس ميزة ربحية:</strong> صيد 95% لا يعني ربح 95%، لأن السعر ينزف أثناء الانتظار فيُصاد بعض الانفجارات بخسارة. التسجيل الورقي يستخدم خطة «الصياد الصبور» بالنسبة نفسها، ووقفها زمني بدل السعر.</p>
     </section>
     <section class="card" id="entryZones">
       <div class="card-head"><h3>مناطق الدخول</h3><p id="enSub"></p>
@@ -429,6 +439,7 @@
   <div class="drawer-h"><h2>التنبيهات والإعدادات</h2><button type="button" class="btn" id="closeDrawer">إغلاق</button></div>
   <fieldset>
     <legend>متى أنبّهك</legend>
+    <label class="check"><input type="checkbox" id="alHunt" checked> إشارة دخول من مؤشر الصياد</label>
     <label class="check"><input type="checkbox" id="alHot"> دخول المنطقة الساخنة للنموذج</label>
     <label class="check"><input type="checkbox" id="alSpike" checked> حدوث انفجار</label>
     <label class="check"><input type="checkbox" id="alTss"> تجاوز الانتظار <input type="number" id="alTssPct" min="50" max="99" value="90" style="width:64px"> % من الفواصل</label>
