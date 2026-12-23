@@ -348,16 +348,18 @@
     <div class="controls">
       <div class="ctl"><label for="brSym">المؤشر</label><select id="brSym"></select></div>
       <div class="ctl"><span id="brTfLab">الفريم</span><div class="seg brtf" role="group" aria-labelledby="brTfLab" id="brTf"><button type="button" data-tf="M1" aria-pressed="false">M1</button><button type="button" data-tf="M2" aria-pressed="false">M2</button><button type="button" data-tf="M3" aria-pressed="false">M3</button><button type="button" data-tf="M5" aria-pressed="false">M5</button><button type="button" data-tf="M10" aria-pressed="false">M10</button><button type="button" data-tf="M15" aria-pressed="false">M15</button><button type="button" data-tf="M30" aria-pressed="false">M30</button><button type="button" data-tf="H1" aria-pressed="false">H1</button><button type="button" data-tf="H2" aria-pressed="false">H2</button><button type="button" data-tf="H4" aria-pressed="false">H4</button></div></div>
-      <div class="ctl"><label for="brPre">الإعداد</label><select id="brPre"><option value="best">الأفضل في البحث لهذا الفريم</option><option value="orig">الأصلي: 6 · 200 × 2 · 50/50</option><option value="m2">M2: 6 · 60 × 1.5 · 50/50</option><option value="m15">M15: 6 · 150 × 2.5 · 30/70</option><option value="m30">M30: 10 · 200 × 1.5 · 50/50</option><option value="custom">قيمي الخاصة</option></select></div>
+      <div class="ctl"><label for="brPre">الإعداد</label><select id="brPre"><option value="cell">قيم خاصة بكل مؤشر وفريم</option><option value="uni">قيم موحّدة لكل فريم</option><option value="orig">الأصلي: 6 · 200 × 2 · 50/50</option><option value="m2">M2: 6 · 60 × 1.5 · 50/50</option><option value="m15">M15: 6 · 150 × 2.5 · 30/70</option><option value="m30">M30: 10 · 200 × 1.5 · 50/50</option><option value="custom">قيمي الخاصة</option></select></div>
       <label class="check"><input type="checkbox" id="brAlert"> نبّهني عند إشارة جديدة على أي مؤشر بهذا الفريم</label>
     </div>
     <details class="card brvals"><summary>تعديل القيم</summary>
       <div class="lab-form">
-        <div class="ctl"><label for="brF_rsi">طول RSI</label><input type="number" id="brF_rsi" min="2" max="50" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_bb">طول بولينجر (SMA)</label><input type="number" id="brF_bb" min="5" max="300" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_sd">الانحراف المعياري</label><input type="number" id="brF_sd" min="0.5" max="5" step="0.1" inputmode="decimal"></div><div class="ctl"><label for="brF_buy">RSI للشراء: عبور فوق</label><input type="number" id="brF_buy" min="1" max="99" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_sell">RSI للبيع: عبور تحت</label><input type="number" id="brF_sell" min="1" max="99" step="1" inputmode="decimal"></div>
-        <div class="ctl"><label for="brF_type">عبور بولينجر</label><select id="brF_type"><option value="0">عودة إلى داخل النطاق</option><option value="1">خروج من النطاق</option></select></div>
+        <div class="ctl"><label for="brF_rsi">طول RSI</label><input type="number" id="brF_rsi" min="2" max="50" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_bb">طول بولينجر (SMA)</label><input type="number" id="brF_bb" min="5" max="400" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_sd">الانحراف المعياري</label><input type="number" id="brF_sd" min="0.5" max="5" step="0.1" inputmode="decimal"></div><div class="ctl"><label for="brF_buy">RSI للشراء: عبور فوق</label><input type="number" id="brF_buy" min="1" max="99" step="1" inputmode="decimal"></div><div class="ctl"><label for="brF_sell">RSI للبيع: عبور تحت</label><input type="number" id="brF_sell" min="1" max="99" step="1" inputmode="decimal"></div>
+        <div class="ctl"><label for="brF_type">عبور بولينجر</label><select id="brF_type"><option value="0">عودة إلى داخل النطاق</option><option value="1">خروج من النطاق</option><option value="2">عبور خط المتوسط</option></select></div>
         <div class="ctl"><label for="brF_win">أقصى فرق بين العبورين (شموع)</label><input type="number" id="brF_win" min="0" max="20" step="1" inputmode="decimal"></div>
         <div class="ctl"><label for="brF_side">الاتجاه</label><select id="brF_side"><option value="2">الاتجاهان</option><option value="0">مع الزحف البطيء فقط</option><option value="1">مع الانفجار فقط</option></select></div>
         <div class="ctl"><label for="brF_sl">الوقف (ATR)</label><input type="number" id="brF_sl" min="0.25" max="20" step="0.25" inputmode="decimal"></div><div class="ctl"><label for="brF_tp">الهدف (ATR)</label><input type="number" id="brF_tp" min="0.25" max="20" step="0.25" inputmode="decimal"></div>
+        <div class="ctl"><label for="brF_flt">فلتر اتجاه آخر 100 شمعة</label><select id="brF_flt"><option value="0">بلا فلتر</option><option value="1">مع الاتجاه فقط</option><option value="2">عكس الاتجاه فقط</option></select></div>
+        <label class="check"><input type="checkbox" id="brF_trail"> وقف متحرك بلا هدف</label>
         <label class="check"><input type="checkbox" id="brF_inv"> اعكس الإشارة</label>
       </div>
     </details>
@@ -375,25 +377,27 @@
       <p id="brSay"></p>
     </section>
     <section class="card">
-      <div class="card-head"><h3>المؤشرات العشرة على الفريمات العشرة</h3><div class="seg" role="group" aria-label="محتوى الجدول" id="brMapSeg"><button type="button" data-m="now" aria-pressed="true">الإشارات الآن</button><button type="button" data-m="val" aria-pressed="false">النتيجة على أيام التحقق</button></div></div>
+      <div class="card-head"><h3>المؤشرات العشرة على الفريمات العشرة</h3><div class="seg" role="group" aria-label="محتوى الجدول" id="brMapSeg"><button type="button" data-m="now" aria-pressed="true">الإشارات الآن</button><button type="button" data-m="set" aria-pressed="false">قيم كل خانة</button><button type="button" data-m="val" aria-pressed="false">نتيجة أشهر الاختبار</button></div></div>
       <div class="tbl-wrap"><table id="brMap"><thead></thead><tbody></tbody></table></div>
       <p class="muted small" id="brMapNote"></p>
     </section>
     <section class="card">
       <div class="card-head"><h3>نتائج إعداد «<span id="brResName"></span>» بعد العمولة</h3><p>المؤشرات العشرة معاً، عند خطر $100 لكل صفقة</p></div>
-      <div class="tbl-wrap"><table id="brRes"><thead><tr><th rowspan="2">الفريم</th><th rowspan="2">تكلفة الصفقة<br>من الخطر</th><th colspan="4" class="brsep">أيام التحقق (118)</th><th colspan="3" class="brsep">أيام الاختيار (244)</th></tr><tr><th class="brsep">صفقات</th><th>الصافي</th><th>معامل الربح</th><th>أكبر تراجع</th><th class="brsep">صفقات</th><th>الصافي</th><th>معامل الربح</th></tr></thead><tbody></tbody></table></div>
-      <p><b>لم يجد البحث إعداداً رابحاً.</b> اختبرنا 352,800 تركيبة من القيم والمخارج على كل مؤشر وفريم، أي 35 مليون اختبار:</p>
+      <div class="tbl-wrap"><table id="brRes"><thead><tr><th rowspan="2">الفريم</th><th rowspan="2">تكلفة الصفقة<br>من الخطر</th><th colspan="4" class="brsep">أشهر الاختبار: لم تُستخدم في الاختيار</th><th colspan="2" class="brsep">بعد ملاءمة القيم على كل الأيام</th></tr><tr><th class="brsep">صفقات</th><th>الصافي</th><th>معامل الربح</th><th>أكبر تراجع</th><th class="brsep">صفقات</th><th>الصافي</th></tr></thead><tbody></tbody></table></div>
+      <p><b>هذه أفضل قيم وجدها البحث لكل خانة، ولم يثبت أنها رابحة.</b> جرّبنا 35.7 مليون تركيبة على كل خانة، أي 3.57 مليار اختبار (101 ضعف البحث السابق)، مع فلتر اتجاه ووقف متحرك وعبور خط المتوسط:</p>
       <ul class="small brul">
-        <li><b>الأفضل لا يصمد:</b> أفضل تركيبة لكل خانة ربحت معاً <span class="num pos">+$225,820</span> على أيام الاختيار، ثم خسرت <span class="num neg">−$12,360</span> على أيام التحقق.</li>
-        <li><b>العشوائي يعطي الربح نفسه:</b> خلطنا ترتيب الدقائق في 12 سوقاً، فبلغ مجموع أفضل الإعدادات (M3 إلى H4) بين <span class="num pos">+$30,400</span> و<span class="num pos">+$55,500</span>، وفي السوق الحقيقي <span class="num">+$38,100</span>.</li>
-        <li><b>المؤشرات التي لم يلمسها البحث:</b> على سنة كاملة من Boom وCrash 50 و150 خسرت 6 من 7 إعدادات (M5 إلى H4)، والمجموع <span class="num neg">−$13,380</span> في 1,915 صفقة.</li>
-        <li><b>ما تحسّن فعلاً هو التكلفة:</b> العمولة 99% من الخطر على M1 بوقف 1 ATR، و0.62% على H4 بإعداد البحث، أي أقل بنحو 160 مرة. متوسط الصفقة قبل العمولة صفر على كل الفريمات، لذلك يقلّل الفريم الكبير الخسارة ولا يصنع ربحاً.</li>
+        <li><b>الأفضل لا يصمد:</b> القيم الملائمة لكل الأيام المتاحة تُظهر معاً <span class="num pos">+$249,227</span>. وحين اختيرت بالطريقة نفسها من الأشهر الماضية وحدها، كانت نتيجة الأشهر التالية <span class="num neg">−$15,204</span> في 5,799 صفقة. ربحت 44 خانة من 100.</li>
+        <li><b>العشوائي يعطي ربحاً قريباً:</b> خلطنا ترتيب الشموع مرة واحدة ثم أعدنا البحث كله (M5 إلى H4)، فأظهرت أفضل القيم <span class="num pos">+$149,721</span>، وفي السوق الحقيقي <span class="num pos">+$180,584</span>.</li>
+        <li><b>تخصيص القيم لم يغيّر النتيجة:</b> متوسط الخسارة $2.62 في الصفقة بالقيم الخاصة، و$2.81 بقيم واحدة لكل فريم، والفرق ضمن حدود الصدفة.</li>
+        <li><b>مؤشرات خارج الموقع:</b> الطريقة نفسها على Boom وCrash 50 و150 أعطت <span class="num neg">−$8,135</span> في 2,254 صفقة (M5 إلى H4).</li>
+        <li><b>أقوى خانة:</b> Crash 900 على M1، 29 صفقة بصافي <span class="num pos">+$2,008</span>. مع 100 خانة، نتيجة كهذه متوقعة بالصدفة.</li>
+        <li><b>ما تحسّن فعلاً هو التكلفة:</b> العمولة 99% من الخطر على M1 بوقف 1 ATR، و1.0% في المتوسط على H4 بهذه القيم، أي أقل بنحو 100 مرة. على أشهر الاختبار نفسها كانت نتيجة الإعداد الأصلي <span class="num neg">−$743,183</span> في 34,035 صفقة. قيم الخانات قلّلت الخسارة ولم تصنع ربحاً.</li>
       </ul>
-      <p class="muted small">أيام التحقق لفريمات M1 وM2 وM3 هي 31 يوماً، ما عدا Crash 500. وفُتحت هذه الأيام مرة سابقة لاختبار الإعدادات الأربعة، لذلك يبقى الحكم للاختبار المستقبلي.</p>
+      <p class="muted small">طريقة الاختيار: نأخذ التركيبة الأقوى على الخانة بشرط أن تؤيدها المؤشرات التسعة الأخرى وأن تربح في نصفي الفترة. أشهر الاختبار: 242 يوماً لفريمات M5 إلى H4، و155 يوماً لفريمات M1 وM2 وM3.</p>
     </section>
     <section class="card">
-      <div class="card-head"><h3>الاختبار المستقبلي</h3><p>من 24 ديسمبر 2026، على أيام لم تكن موجودة وقت البحث</p></div>
-      <p class="small">ثلاثة إعدادات من البحث ربحت في الفترتين بأكثر من 100 صفقة تحقق، وأقوى خانة منفردة (ربحت 27 صفقة تحقق بصافي <span class="num pos">+$880</span>، واحتمال الصدفة بعد احتساب عدد الخانات 10%). الثلاثة خسرت بعد ذلك على Boom وCrash 50 و150، فالأرجح أن تفشل هنا أيضاً. لا يُعدّ أيٌّ منها رابحاً قبل هذا الاختبار.</p>
+      <div class="card-head"><h3>الاختبار المستقبلي</h3><p>على أيام لم تكن موجودة وقت البحث: من 24 ديسمبر 2026 لصفوف البحث الأول، ومن 25 ديسمبر للقيم الجديدة</p></div>
+      <p class="small">صفوف «قيم كل خانة» تتابع القيم الجديدة على المؤشرات العشرة معاً، على خمسة فريمات. صفوف «البحث الأول» مسجّلة منذ البحث السابق وقيمها لم تتغير. نتيجة الأشهر الماضية تقول إن الأرجح أن تفشل كلها، ولا يُعدّ أيٌّ منها رابحاً قبل اكتمال هذا الاختبار.</p>
       <div class="tbl-wrap"><table id="brFwd"><thead><tr><th>المرشّح</th><th>صفقات</th><th>الصافي</th><th>معامل الربح</th><th>أكبر تراجع</th><th>الحكم</th></tr></thead><tbody></tbody></table></div>
       <p class="muted small">يحسبه الموقع من شموع Deriv بعد العمولة عند خطر $100، ولا ينفّذ أي صفقة. لا يحتاج أن يبقى مفتوحاً. ينجح المرشّح إذا كان رابحاً وتجاوز ربحه ضعف الخطأ المعياري (t ≥ 2) عند اكتمال العدد المطلوب، وقبل ذلك لا معنى للرقم.</p>
     </section>

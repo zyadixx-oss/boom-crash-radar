@@ -607,7 +607,7 @@ function setSymbol(sym){
   $('huntOut').querySelectorAll('[data-hunt]').forEach(n=>n.remove()); $('huntEmpty').hidden=false; dirty.hunt=true;
   $('labOut').querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=false;
   if(S.view!=='board') ensureDepth(sym);
-  dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.br=true; dirty.brMap=true; schedule(); applyChartTheme();
+  dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.br=true; dirty.brMap=true; if(S.view==='bands') brAll(); schedule(); applyChartTheme();
 }
 
 /* ---------------- price chart ---------------- */
@@ -1766,11 +1766,11 @@ $('brSym').addEventListener('change',e=>{ setSymbol(e.target.value); brPump(); }
 $('brTf').addEventListener('click',e=>{ const b=e.target.closest('button[data-tf]'); if(b) brSet({tf:b.dataset.tf}); });
 $('brPre').addEventListener('change',e=>{ if(e.target.value==='custom') S.br.p=Object.assign({},brPar(S.br.tf)); brSet({pre:e.target.value}); if(S.br.pre==='custom') document.querySelector('.brvals').open=true; });
 $('brAlert').addEventListener('change',e=>{ brSet({alert:e.target.checked}); brPump(); if(S.br.alert) toast('سيصلك تنبيه عند إغلاق الشمعة ما دام الموقع مفتوحاً'); });
-document.querySelector('.brvals .lab-form').addEventListener('change',e=>{ const k=(e.target.id||'').slice(4); if(!k) return; const p=Object.assign({},brPar(S.br.tf)); p[k]=k==='inv'?e.target.checked:+e.target.value; e.target.blur(); S.br.p=p; brFix(); brSet({pre:'custom'}); });
+document.querySelector('.brvals .lab-form').addEventListener('change',e=>{ const k=(e.target.id||'').slice(4); if(!k) return; const p=Object.assign({},brPar(S.br.tf)); if(k==='trail') p.tp=e.target.checked?0:Math.max(1,p.sl); else p[k]=k==='inv'?e.target.checked:+e.target.value; if(k==='tp'&&!(p.tp>0)) p.tp=.25; e.target.blur(); S.br.p=p; brFix(); brSet({pre:'custom'}); });
 $('brMapSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(b) brSet({map:b.dataset.m}); });
 $('brMap').addEventListener('click',e=>{ const b=e.target.closest('button[data-br]'); if(!b) return; setSymbol(b.dataset.br); brSet({tf:b.dataset.tf}); $('brTitle').scrollIntoView({block:'center'}); });
 $('brRes').addEventListener('click',e=>{ const b=e.target.closest('button[data-brtf]'); if(b){ brSet({tf:b.dataset.brtf}); $('brTitle').scrollIntoView({block:'center'}); } });
-$('brFwd').addEventListener('click',e=>{ const b=e.target.closest('button[data-brw]'), w=b&&BRD.watch.find(x=>x.id===b.dataset.brw); if(!w) return; if(w.sym) setSymbol(w.sym); if(w.pre) brSet({pre:w.pre,tf:w.tf}); else { S.br.p=Object.assign({},w.p); brSet({pre:'custom',tf:w.tf}); } $('brTitle').scrollIntoView({block:'center'}); });
+$('brFwd').addEventListener('click',e=>{ const b=e.target.closest('button[data-brw]'), w=b&&BRD.watch.find(x=>x.id===b.dataset.brw); if(!w) return; if(w.sym) setSymbol(w.sym); if(!w.p) brSet({pre:w.pre,tf:w.tf}); else { S.br.p=Object.assign({},w.p); brSet({pre:'custom',tf:w.tf}); } $('brTitle').scrollIntoView({block:'center'}); });
 $('huntSym').addEventListener('change',e=>setSymbol(e.target.value));
 $('boardBody').addEventListener('keydown',e=>{ const tr=e.target.closest('tr[data-sym]'); if(tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); setSymbol(tr.dataset.sym); location.hash='#analysis'; } });
 $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); });
@@ -1852,7 +1852,7 @@ $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $(
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={BR,BrV,wsSend,BRD,brCell,brForward,stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
+if(/[?&]debug\b/.test(location.search)) window.__bc={BR,BrV,wsSend,BRD,brCell,brPar,brForward,stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

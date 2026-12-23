@@ -355,3 +355,5 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 .brul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px}
 #view-bands .lab-form input[type=number],#view-bands .lab-form select{box-sizing:border-box;width:100%}
 #brK1 .val{direction:rtl}
+#brMap button[data-d="set"]{color:var(--ink);font-size:.72rem;padding-inline:3px}
+@media (max-width:640px){#brMap button[data-d="set"]{min-width:74px}}

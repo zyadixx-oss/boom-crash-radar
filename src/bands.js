@@ -3,8 +3,8 @@
    the stop and the target are judged when a candle closes. L? and S? are candidates, not an edge. */
 const BR=(()=>{
   const TFS=[['M1',60],['M2',120],['M3',180],['M5',300],['M10',600],['M15',900],['M30',1800],['H1',3600],['H2',7200],['H4',14400]], SEC=Object.fromEntries(TFS), KEYS=TFS.map(x=>x[0]);
-  const BASE={60:['M1','M2','M3'],300:['M5','M10'],900:['M15','M30'],3600:['H1'],7200:['H2'],14400:['H4']}, WARM=320, KEEP=2000;
-  const P=(rsi,bb,sd,buy,sell,o)=>Object.assign({rsi,bb,sd,buy,sell,win:0,type:0,side:2,inv:false,sl:2,tp:3},o);
+  const BASE={60:['M1','M2','M3'],300:['M5','M10'],900:['M15','M30'],3600:['H1'],7200:['H2'],14400:['H4']}, WARM=450, KEEP=2000;
+  const P=(rsi,bb,sd,buy,sell,o)=>Object.assign({rsi,bb,sd,buy,sell,win:0,type:0,side:2,inv:false,flt:0,sl:2,tp:3},o);
   const PRESETS={orig:P(6,200,2,50,50),m2:P(6,60,1.5,50,50),m15:P(6,150,2.5,30,70),m30:P(10,200,1.5,50,50)};
 
   /* ---- calculation ---- */
@@ -12,21 +12,23 @@ const BR=(()=>{
   function rsi(c,n){ const u=new Float64Array(c.length), d=new Float64Array(c.length); u[0]=d[0]=NaN; for(let i=1;i<c.length;i++){ const k=c[i]-c[i-1]; u[i]=Math.max(k,0); d[i]=Math.max(-k,0); } const a=rma(u,n), b=rma(d,n); return a.map((v,i)=>v!==v?NaN:b[i]===0?100:v===0?0:100-100/(1+v/b[i])); }
   function bands(c,n,k){ const m=c.length, mid=new Float64Array(m).fill(NaN), up=mid.slice(), lo=mid.slice(), z=c[0]; let s=0,q=0; for(let i=0;i<m;i++){ const v=c[i]-z; s+=v; q+=v*v; if(i>=n){ const w=c[i-n]-z; s-=w; q-=w*w; } if(i>=n-1){ const a=s/n, d=k*Math.sqrt(Math.max(0,q/n-a*a)); mid[i]=a+z; up[i]=a+z+d; lo[i]=a+z-d; } } return {mid,up,lo}; }
   function atr(b,n){ const x=new Float64Array(b.c.length); for(let i=0;i<x.length;i++){ x[i]=b.h[i]-b.l[i]; if(i) x[i]=Math.max(x[i],Math.abs(b.h[i]-b.c[i-1]),Math.abs(b.l[i]-b.c[i-1])); } return rma(x,n); }
-  /* sg: +1 buy, -1 sell, read at the close of each finished candle. dir: +1 Boom, -1 Crash. side 0 = only with the slow drift, 1 = only with the spike */
+  /* sg: +1 buy, -1 sell, read at the close of each finished candle. dir: +1 Boom, -1 Crash. side 0 = only with the slow drift, 1 = only with the spike.
+     type 0 = back inside the bands, 1 = out of the bands, 2 = across the middle line. flt 1 = only with the direction of the last 100 candles, 2 = only against it */
   function signals(b,p,dir){
     const c=b.c, n=c.length, r=rsi(c,p.rsi), B=bands(c,p.bb,p.sd), sg=new Int8Array(n); let pu=-1e9,pd=-1e9,ru=-1e9,rd=-1e9;
     for(let i=1;i<n;i++){
-      if(p.type===0){ if(c[i]>B.lo[i]&&c[i-1]<=B.lo[i-1]) pu=i; if(c[i]<B.up[i]&&c[i-1]>=B.up[i-1]) pd=i; } else { if(c[i]>B.up[i]&&c[i-1]<=B.up[i-1]) pu=i; if(c[i]<B.lo[i]&&c[i-1]>=B.lo[i-1]) pd=i; }
+      if(p.type===2){ if(c[i]>B.mid[i]&&c[i-1]<=B.mid[i-1]) pu=i; if(c[i]<B.mid[i]&&c[i-1]>=B.mid[i-1]) pd=i; } else if(p.type===0){ if(c[i]>B.lo[i]&&c[i-1]<=B.lo[i-1]) pu=i; if(c[i]<B.up[i]&&c[i-1]>=B.up[i-1]) pd=i; } else { if(c[i]>B.up[i]&&c[i-1]<=B.up[i-1]) pu=i; if(c[i]<B.lo[i]&&c[i-1]>=B.lo[i-1]) pd=i; }
       if(r[i]>p.buy&&r[i-1]<=p.buy) ru=i; if(r[i]<p.sell&&r[i-1]>=p.sell) rd=i;
       let g=(pu===i||ru===i)&&i-pu<=p.win&&i-ru<=p.win?1:(pd===i||rd===i)&&i-pd<=p.win&&i-rd<=p.win?-1:0; if(!g) continue;
-      if(p.inv) g=-g; if(p.side===0&&g===dir||p.side===1&&g!==dir) continue; sg[i]=g; }
+      if(p.inv) g=-g; if(p.side===0&&g===dir||p.side===1&&g!==dir) continue; if(p.flt){ const m=i<100?0:Math.sign(c[i]-c[i-100])*g; if(p.flt===1?m<=0:m>=0) continue; } sg[i]=g; }
     return {r,B,sg};
   }
-  /* one position at a time, opposite signals ignored while it is open; result in units of the stop, after cost (share of the price) */
+  /* one position at a time, opposite signals ignored while it is open; result in units of the stop, after cost (share of the price).
+     tp 0 = no target: the stop trails the best price of the earlier candles by sl ATR */
   function trades(b,sg,A,p,cost,from){
     const o=[], n=b.c.length; let free=0, open=null;
     for(let i=0;i<n-1;i++){ const g=sg[i]; if(!g||i<free||!(A[i]>0)||(from&&b.t[i]<from)) continue;
-      const e=b.o[i+1], u=p.sl*A[i], st=e-g*u, tg=e+g*p.tp*A[i]; let x=-1; for(let j=i+1;j<n-1;j++) if(g>0?(b.l[j]<=st||b.h[j]>=tg):(b.h[j]>=st||b.l[j]<=tg)){ x=j+1; break; }
+      const e=b.o[i+1], u=p.sl*A[i], tg=p.tp?e+g*p.tp*A[i]:g*Infinity; let st=e-g*u, x=-1; for(let j=i+1;j<n-1;j++){ if(g>0?(b.l[j]<=st||b.h[j]>=tg):(b.h[j]>=st||b.l[j]<=tg)){ x=j+1; break; } if(!p.tp) st=g>0?Math.max(st,b.h[j]-u):Math.min(st,b.l[j]+u); }
       if(x<0){ open={i:i+1,t:b.t[i+1],g,e,st,tg,u}; break; }
       o.push({i:i+1,x,t:b.t[i+1],xt:b.t[x],g,e,px:b.o[x],r:(g*(b.o[x]-e)-cost*e)/u}); free=x; }
     return {o,open};
