@@ -314,6 +314,10 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 #rdNow .val{font-size:1.05rem}
 #rdBar{flex-wrap:wrap;gap:8px}
 #rdTable tr.on td{background:var(--zone-soft)}
+.rdout{display:flex;gap:2px;margin:4px 0 10px}
+.rdout div{flex:1 1 0;min-width:50px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px;border-radius:4px;background:var(--surface-3);line-height:1.35}
+.rdout b{font-variant-numeric:tabular-nums} .rdout span{font-size:.82rem} .rdout small{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.rdout .up{background:color-mix(in srgb,var(--up) 22%,var(--surface))} .rdout .up b{color:var(--up)} .rdout .dn{background:color-mix(in srgb,var(--down) 20%,var(--surface))} .rdout .dn b{color:var(--down)}
 .rdbar{position:relative;direction:ltr;height:8px;min-width:120px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 45%,transparent),var(--surface-3) 35%,color-mix(in srgb,var(--up) 45%,transparent));margin:4px 0}
 .rdbar b{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
 .rdbar i{position:absolute;top:0;width:2px;height:8px;margin-left:-1px;background:var(--zone)}
@@ -326,7 +330,7 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
   #rdTable tbody td:first-child,#rdRides tbody td:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}
   #rdTable td[colspan]{grid-column:1/-1}
   #rdTable th,#rdTable td,#rdRides td{padding-inline:6px} #rdTable td.n,#rdRides td.n{font-size:.76rem}
-  #rdTable th{white-space:normal} #rdMonths th,#rdMonths td{padding-inline:5px;white-space:normal;font-size:.78rem} #rdMonths{min-width:0}
+  #rdTable th{white-space:normal} #rdMonths th,#rdMonths td{padding-inline:5px;white-space:normal;font-size:.78rem} #rdMonths{min-width:0} #rdMonths td.n{white-space:nowrap}
   .rdbar{min-width:90px}
 }
 #hkRide,#hkSingle{display:flex;flex-direction:column;gap:12px;min-width:0}

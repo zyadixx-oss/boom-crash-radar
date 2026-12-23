@@ -1,14 +1,15 @@
 ﻿//+------------------------------------------------------------------+
 //| BoomCrashHunter: hunter indicator for Deriv Boom and Crash (M1)  |
 //| Ride mode: one trade held through many spikes, to its target or  |
-//| its stop, so one spread is paid instead of one per spike.        |
+//| its stop, so one spread is paid instead of one per spike. It     |
+//| stops at the first target or after a few tries, once a month.    |
 //| Single mode: a trade per spike, with a stop set so that the next |
 //| spike comes first with the chosen chance.                        |
 //| It does not know when a spike comes and is not a profit edge.    |
 //+------------------------------------------------------------------+
 #property copyright "Boom Crash Radar"
 #property link      "https://zyadixx-oss.github.io/boom-crash-radar/"
-#property version   "2.00"
+#property version   "2.10"
 #property description "مؤشر الصياد لمؤشرات Boom و Crash على فريم الدقيقة"
 #property description "ركوب: صفقة واحدة تمر بعشرات الانفجارات حتى الهدف أو الوقف. أو صيد كل انفجار بصفقة"
 #property description "لا يعرف موعد الانفجار، والمتوقع للصفقة سالب بقدر السبريد"
@@ -43,6 +44,7 @@
 input bool   InpRide   = true;   // ركوب عشرات الانفجارات بصفقة واحدة (لا = صيد كل انفجار)
 input double InpStopJ  = 9.0;    // الركوب: بُعد الوقف بمتوسط الانفجار (3 إلى 50)
 input double InpReward = 3.0;    // الركوب: الهدف كضعف الخطر (0.5 إلى 20)
+input int    InpTries  = 3;      // الركوب: توقف عند أول هدف أو بعد هذا العدد من المحاولات (0 = بلا توقف)
 input datetime InpFrom = 0;      // الركوب: وقت أول دخول (0 = بداية الشهر)
 input double InpCatch  = 95.0;   // صيد انفجار واحد: نسبة الصيد % (50 إلى 99)
 input int    InpN      = 0;      // رقم المؤشر (0 = تلقائي من الاسم)
@@ -67,6 +69,8 @@ datetime rideFrom;
 datetime entryTime;
 int    nSignals, nHit, nWin;
 double sumNet;                   // result after spread, in average spikes
+int    rideTry, nCamp, nCampWin; // closed rides in this campaign; finished campaigns; those that ended in profit
+double campNet, lastCamp;        // result of this campaign and of the last finished one, in average spikes
 
 //+------------------------------------------------------------------+
 double IndexNumber(string name)
@@ -85,7 +89,7 @@ void ResetState()
   {
    sumDrop=0; sumTicks=0; qCount=0; qPos=0; nextBar=1;
    inTrade=false; entry=0; stopPrice=0; target=0; rideSpikes=0; sumSpikes=0; rideFrom=InpFrom; unitJ=0; entrySpread=0; entryTime=0;
-   nSignals=0; nHit=0; nWin=0; sumNet=0;
+   nSignals=0; nHit=0; nWin=0; sumNet=0; rideTry=0; nCamp=0; nCampWin=0; campNet=0; lastCamp=0;
    for(int k=0; k<QUIET; k++) { qDrop[k]=0; qTicks[k]=0; }
   }
 //+------------------------------------------------------------------+
@@ -150,6 +154,20 @@ double LotForRisk(double distance)
    return(MathMin(lot,mx));
   }
 //+------------------------------------------------------------------+
+//| A ride has closed. True when the campaign is over: first target, |
+//| or no tries left. The next one starts with the next month.       |
+//+------------------------------------------------------------------+
+bool CampaignOver(double net,bool won,datetime now)
+  {
+   if(InpTries<=0) return(false);
+   campNet+=net; rideTry++;
+   if(!won && rideTry<InpTries) return(false);
+   nCamp++; if(campNet>0) nCampWin++;
+   lastCamp=campNet; campNet=0; rideTry=0;
+   rideFrom=MonthStart(MonthStart(now)+32*86400);
+   return(true);
+  }
+//+------------------------------------------------------------------+
 int OnCalculate(const int rates_total,
                 const int prev_calculated,
                 const datetime &time[],
@@ -199,7 +217,8 @@ int OnCalculate(const int rates_total,
            {
             BufStop[i]=stopPrice; nSignals++;
             sumNet+=-depth-entrySpread/unitJ; inTrade=false; sumSpikes+=rideSpikes;
-            if(prev_calculated>0 && i==last-1) Notify(InpRide ? "وصل الوقف بعد "+IntegerToString(rideSpikes)+" انفجار" : "وصل الوقف. انتظر الانفجار القادم");
+            bool over=(InpRide && CampaignOver(-depth-entrySpread/unitJ,false,time[i]));
+            if(prev_calculated>0 && i==last-1) Notify(InpRide ? "وصل الوقف بعد "+IntegerToString(rideSpikes)+" انفجار"+(over ? ". انتهت حملة هذا الشهر" : "") : "وصل الوقف. انتظر الانفجار القادم");
            }
          else if(InpRide)
            {
@@ -207,7 +226,8 @@ int OnCalculate(const int rates_total,
               {
                BufHit[i]=target; nSignals++; nHit++; nWin++; sumSpikes+=rideSpikes;
                sumNet+=depth*reward-entrySpread/unitJ; inTrade=false;
-               if(prev_calculated>0 && i==last-1) Notify("وصل الهدف بعد "+IntegerToString(rideSpikes)+" انفجار");
+               bool over=CampaignOver(depth*reward-entrySpread/unitJ,true,time[i]);
+               if(prev_calculated>0 && i==last-1) Notify("وصل الهدف بعد "+IntegerToString(rideSpikes)+" انفجار"+(over ? ". انتهت حملة هذا الشهر" : ""));
               }
            }
          else if(spike)
@@ -263,6 +283,7 @@ double SwapPerDay(double price)
 void RidePanel(double price,datetime now)
   {
    string t="مؤشر الصياد | "+_Symbol+" | ركوب 1:"+DoubleToString(reward,1)+"\n";
+   if(inTrade && InpTries>0) t+="المحاولة "+IntegerToString(rideTry+1)+" من "+IntegerToString(InpTries)+"، وتتوقف عند أول هدف\n";
    if(inTrade)
      {
       double a=MathMax(0.0,(double)dir*(price-stopPrice)/unitJ), b=MathMax(0.0,(double)dir*(target-price)/unitJ);
@@ -278,7 +299,13 @@ void RidePanel(double price,datetime now)
       if(w<0)      t+="تحقق من رسوم التبييت (swap) في مواصفات الرمز\n";
       else if(w>0) t+="رسوم التبييت المتوقعة للصفقة "+DoubleToString(100.0*w*days*price/(depth*unitJ),1)+"% من الخطر، خلال "+DoubleToString(days,1)+" يوم في المتوسط\n";
      }
+   else if(nCamp>0)
+     {
+      t+=(lastCamp>0 ? "انتهت الحملة بربح" : "انتهت الحملة بخسارة");
+      t+=". القادمة تبدأ "+TimeToString(rideFrom,TIME_DATE)+"\n";
+     }
    else t+="انتظر: الدخول بعد اكتمال القياس أو عند الوقت المحدد\n";
+   if(nCamp>1) t+="الحملات: ربحت "+IntegerToString(nCampWin)+" من "+IntegerToString(nCamp)+"\n";
    if(nSignals>0)
       t+="أُغلق "+IntegerToString(nSignals)+"، وصل الهدف "+IntegerToString(nHit)+" (المتوقع "+DoubleToString(100.0*depth/(depth*(1.0+reward)+0.74),0)+"%)، بمتوسط "+DoubleToString((double)sumSpikes/nSignals,0)+" انفجار للصفقة\n";
    t+="صفقة واحدة بسبريد واحد. لا يعرف موعد الانفجار، وليس ميزة ربحية";
