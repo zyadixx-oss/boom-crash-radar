@@ -149,6 +149,13 @@
       <section class="card"><div class="card-head"><h3>سجل عمليات البحث</h3><p>كلما تراكم تاريخ أطول على جهازك زادت حساسية المحرك.</p></div>
         <div class="tbl-wrap"><table id="dLog"><thead><tr><th>الوقت</th><th>التكات</th><th>الانفجارات</th><th>AUC</th><th>z</th><th>p المصنع</th></tr></thead><tbody></tbody></table></div></section>
     </div>
+    <section class="card" id="rideTest">
+      <div class="card-head"><h3>هل يمكن التنبؤ على مدى ساعات، وهل الانتظار الطويل مربح؟</h3><p>اختبار ثابت أُجري في 23 ديسمبر 2026 على 362 يوماً للمؤشرات العشرة</p></div>
+      <p>العمولة صغيرة مقارنة بحركة يوم كامل، فتكفي أي إشارة ضعيفة لتغطيتها. تعلّم نموذجان من 33 مقياساً (الاتجاه وعدد الانفجارات والموقع في المدى والمؤشرات الأخرى والساعة واليوم) على 244 يوماً، ثم قيسا مرة واحدة على 118 يوماً لم تُستخدم.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>الأفق</th><th>الخطي: ارتباط</th><th>z</th><th>الأشجار: ارتباط</th><th>z</th></tr></thead><tbody><tr><td>ساعة</td><td class="n">+0.0014</td><td class="n">+0.23</td><td class="n">+0.0128</td><td class="n">+2.09</td></tr><tr><td>ساعتان</td><td class="n">+0.0009</td><td class="n">+0.10</td><td class="n">−0.0074</td><td class="n">−0.85</td></tr><tr><td>4 ساعات</td><td class="n">−0.0170</td><td class="n">−1.39</td><td class="n">−0.0089</td><td class="n">−0.73</td></tr><tr><td>12 ساعة</td><td class="n">+0.0187</td><td class="n">+0.88</td><td class="n">+0.0207</td><td class="n">+0.97</td></tr><tr><td>يوم</td><td class="n">+0.0028</td><td class="n">+0.09</td><td class="n">+0.0205</td><td class="n">+0.68</td></tr></tbody></table></div>
+      <p class="muted small">z فوق 2 أو تحت −2 يعني إشارة محتملة. ظهرت واحدة من عشر (نموذج الأشجار على أفق ساعة)، لكن الدخول عند أقوى توقعاته لم يربح شيئاً حتى قبل العمولة. والمقياس الوحيد الذي بدا واعداً على الأيام الأولى (حركة مؤشرات Crash في 4 ساعات، z = −3.6) اختفى على الأيام الجديدة (z = +0.2). الاختبار يكشف إشارة مزروعة قيمتها ضعفا العمولة على أفق ساعة أو ساعتين، أما على أفق 12 ساعة فأكثر فلا يستبعد إشارة صغيرة.</p>
+      <p><b>المؤشر مضبوط على التعادل.</b> النزيف في كل تك مضروباً في رقم المؤشر يساوي 10.00 نقطة أساس في مؤشرات 500 إلى 1000، وهو متوسط حجم الانفجار نفسه. والنزيف في Boom أكبر قليلاً منه في Crash بنسبة 92% ± 6% من الفرق اللازم ليبقى متوسط السعر ثابتاً (بافتراض أن الانفجار يأتي كل N تك بالضبط في المتوسط). لذلك لا يربح الانتظار الطويل بنفسه ولا يخسر: ما يبقى هو العمولة، وتقليلها هو التحسين الوحيد المضمون.</p>
+    </section>
     <section class="card" id="schools">
       <div class="card-head"><h3>هل تتنبأ مدارس التحليل بالانفجار؟</h3><p>اختبار ثابت أُجري في 21 ديسمبر 2026 على 83 يوماً من شموع الدقيقة للمؤشرات العشرة</p></div>
       <p>843 قاعدة على نحو 117 ألف دقيقة فيها انفجار: هل يزيد احتمال الانفجار في الدقيقة التالية؟ اختيرت أقوى قاعدة من كل مدرسة في أول 60% من التاريخ، ثم قيست على آخر 40%. لم تصمد أي منها. النسب في الجدول هي تغيّر احتمال الانفجار عند تلك القاعدة.</p>
@@ -216,13 +223,32 @@
       <div class="factors" id="factors" aria-live="polite"></div>
     </section>
     <section class="card" id="hunter">
-      <div class="card-head"><h3>مؤشر الصياد</h3><p>إشارة دخول قبل الانفجار، مع وقف محسوب</p>
+      <div class="card-head"><h3>مؤشر الصياد</h3><p>تكون في السوق قبل الانفجار، بوقف محسوب</p>
+        <div class="seg" role="group" aria-label="طريقة الصيد" id="hkModeSeg"><button type="button" data-m="ride" aria-pressed="true">ركوب عشرات الانفجارات</button><button type="button" data-m="single" aria-pressed="false">صيد انفجار واحد</button></div></div>
+      <div id="hkRide">
+        <div class="toolbar rdctl"><span class="muted small">الهدف مقابل الخطر</span><div class="seg" role="group" aria-label="الهدف مقابل الخطر" id="rdSeg"><button type="button" data-r="1" aria-pressed="false">1:1</button><button type="button" data-r="3" aria-pressed="true">1:3</button><button type="button" data-r="10" aria-pressed="false">1:10</button></div><label class="small" for="rdStake">الرهان $</label><input id="rdStake" type="number" min="1" max="1000" step="1" value="10" inputmode="decimal"></div>
+        <section class="kpis" id="rdNow" aria-live="off"></section>
+        <p id="rdMoney"></p>
+        <div class="toolbar" id="rdBar"><button type="button" class="btn primary" id="rdGo">اركب ورقياً</button><button type="button" class="btn" id="rdAll">اركب المؤشرات كلها ورقياً</button><label class="check"><input type="checkbox" id="rdAuto" checked> ادخل من جديد تلقائياً بعد كل إغلاق</label></div>
+        <div id="rdLive" hidden><h4>الركوب المفتوح <span class="muted small">لرؤية الوقف والهدف على الشارت اختر مدى «الكل»</span></h4><p id="rdSum"></p><div class="tbl-wrap"><table id="rdRides"><thead><tr><th>المؤشر</th><th>بين الوقف والهدف</th><th>انفجارات</th><th>الربح</th><th></th></tr></thead><tbody></tbody></table></div></div>
+        <h4>لو دخلت الآن</h4>
+        <div class="tbl-wrap"><table id="rdTable"><thead><tr><th>المؤشر</th><th>الوقف</th><th>الهدف</th><th>انفجارات</th><th>المدة</th></tr></thead><tbody></tbody></table></div>
+        <p class="small" id="rdDo"></p>
+        <h4>شهر كامل بكل طريقة</h4>
+        <div class="tbl-wrap"><table id="rdMonths"><thead><tr><th>الطريقة</th><th>أشهر رابحة</th><th>العمولات</th><th>المتوقع</th></tr></thead><tbody><tr><td>صيد كل انفجار بصفقة</td><td class="n neg">0/90</td><td class="n">$581</td><td class="n neg">−$582</td></tr><tr><td>ركوب 1:1</td><td class="n">28/110</td><td class="n">$10.3</td><td class="n neg">−$30</td></tr><tr class="on"><td>ركوب 1:3</td><td class="n">45/110</td><td class="n">$3.7</td><td class="n neg">−$9</td></tr><tr><td>ركوب 1:10</td><td class="n">51/110</td><td class="n">$1.4</td><td class="n neg">−$2</td></tr></tbody></table></div>
+        <p class="muted small">لكل مؤشر على حدة برهان $10 طوال 30 يوماً. الأشهر الرابحة من أسعار Deriv الحقيقية بعد العمولة. على 118 يوماً لم تُستخدم في التصميم ربح ركوب 1:3 في 9 أشهر من 30، أقل من المتوقع (45%) لكن ضمن حدود الحظ. العمولات والمتوقع من محاكاة 12,000 شهر. مع ركوب 1:3 ينتهي 8 من كل 10 أشهر بين −$98 و+$81، فلا تراهن بمبلغ لا تتحمل خسارته.</p>
+        <p class="muted small"><strong>الركوب يخفض التكلفة ولا يصنع ربحاً:</strong> المتوقع للصفقة ما زال خسارة صغيرة، والشهر الرابح حظ يقترب من رمية عملة. لا فرق بين لحظة دخول وأخرى، لأن الانفجار بلا ذاكرة، لذلك لا تنتظر إشارة. الأرقام لعقود Multipliers، فهي بلا رسوم تبييت. على MetaTrader 5 قد تُخصم رسوم يومية (swap) تأكل صفقة الأيام. الربح محسوب عند الهدف بالضبط. لا يحتاج الموقع أن يبقى مفتوحاً: عند عودتك يراجع ما فاته من شموع Deriv.</p>
+      </div>
+      <div id="hkSingle" hidden>
+        <div class="toolbar rdctl"><span class="muted small">نسبة الصيد قبل الوقف</span>
         <div class="seg" role="group" aria-label="نسبة الصيد المطلوبة" id="hkSeg"><button type="button" data-p="0.8" aria-pressed="false">80%</button><button type="button" data-p="0.9" aria-pressed="false">90%</button><button type="button" data-p="0.95" aria-pressed="true">95%</button></div></div>
+      <p class="banner" id="hkWarn"><strong>هذه الطريقة مكلفة:</strong> تدفع عمولة لكل انفجار. لو تاجرت بها كل الإشارات لخسرت في كل الأشهر الحقيقية التي اختُبرت (90 شهراً). «ركوب عشرات الانفجارات» يمر بالانفجارات نفسها بعمولة أقل بنحو 150 مرة.</p>
       <section class="kpis" id="hkNow" aria-live="off"></section>
       <p id="hkMoney"></p>
       <div class="tbl-wrap"><table id="hkTable"><thead><tr><th>المؤشر</th><th>الدخول</th><th>الوقف</th><th>الفرصة الآن</th><th>صاد</th></tr></thead><tbody></tbody></table></div>
       <div class="toolbar" id="hkBar"><button type="button" class="btn" id="hkRec">سجّله ورقياً</button><a class="btn" id="hkMt5" href="https://zyadixx-oss.github.io/boom-crash-radar/mt5/BoomCrashHunter.mq5" download target="_blank" rel="noopener">نسخة MetaTrader 5</a></div>
       <p class="muted small">يدخل مع أول تك بعد نهاية كل انفجار، ويبقى حتى الانفجار التالي أو الوقف. الوقف محسوب بحيث يأتي الانفجار قبله بالنسبة التي تختارها، والإشارة لا تتغير بعد ظهورها. <strong>المؤشر لا يعرف موعد الانفجار، وليس ميزة ربحية:</strong> صيد 95% لا يعني ربح 95%، لأن السعر ينزف أثناء الانتظار فيُصاد بعض الانفجارات بخسارة. التسجيل الورقي يستخدم خطة «الصياد الصبور» بالنسبة نفسها، ووقفها زمني بدل السعر.</p>
+      </div>
     </section>
     <section class="card" id="entryZones">
       <div class="card-head"><h3>مناطق الدخول</h3><p id="enSub"></p>
@@ -439,7 +465,8 @@
   <div class="drawer-h"><h2>التنبيهات والإعدادات</h2><button type="button" class="btn" id="closeDrawer">إغلاق</button></div>
   <fieldset>
     <legend>متى أنبّهك</legend>
-    <label class="check"><input type="checkbox" id="alHunt" checked> إشارة دخول من مؤشر الصياد</label>
+    <label class="check"><input type="checkbox" id="alRide" checked> انتهاء ركوب ورقي عند الهدف أو الوقف</label>
+    <label class="check"><input type="checkbox" id="alHunt" checked> إشارة دخول من مؤشر الصياد (صيد انفجار واحد)</label>
     <label class="check"><input type="checkbox" id="alHot"> دخول المنطقة الساخنة للنموذج</label>
     <label class="check"><input type="checkbox" id="alSpike" checked> حدوث انفجار</label>
     <label class="check"><input type="checkbox" id="alTss"> تجاوز الانتظار <input type="number" id="alTssPct" min="50" max="99" value="90" style="width:64px"> % من الفواصل</label>

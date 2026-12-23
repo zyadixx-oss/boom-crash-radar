@@ -40,15 +40,15 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 /* ---------------- state ---------------- */
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
-  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'hunter', hkP:.95, hkSeen:false, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
+  kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'hunter', hkMode:'ride', rideR:3, rideAuto:true, hkP:.95, hkSeen:false, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
   symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
-  alerts:{hot:false,spike:true,hunt:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
+  alerts:{hot:false,spike:true,hunt:true,ride:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
 function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,version:0,analyzing:false,pendingAnalyze:false,since:0,live:null,loaded:false,buffer:null,prevState:'none',tssAlerted:false,targetDepth:SCAN_DEPTH,extending:false}; }
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkMode','rideR','rideAuto','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -140,6 +140,7 @@ function onTick(st,epoch,quote){
   st.sp.push(spike); st.hot.push(0);
   if(start){ st.ev.push(m-1); if(st.A) { addTape({sym:st.sym,t:epoch,size:quote-st.P[m-2],gap:prevGap(st)},true); st.flash=true; } }
   tickCount++;
+  if(Rides.list.length&&S.mode==='live') rideTick(st,epoch,quote,start);
   computeLive(st);
   if(st.live && st.live.state==='hot') st.hot[m-1]=1;
   // trim
@@ -149,7 +150,7 @@ function onTick(st,epoch,quote){
   if(st.flash){ st.flash=false; const R=rowEls(st.sym); if(R && S.view==='board'){ R.tr.classList.remove('flash'); void R.tr.offsetWidth; R.tr.classList.add('flash'); } }
   if(st.live && Date.now()>S.armedAt && st.A){
     if(start) fireAlert(st,'spike',`انفجار ${signed(st.live.lastSpike?st.live.lastSpike.size:NaN,2)} بعد ${fmtInt(prevGap(st))} تك`);
-    if(!spike&&m>1&&st.sp[m-2]&&S.alerts.hunt&&(!S.alerts.onlyCur||st.sym===S.symbol)){ const J=turnJ(st); if(fin(J)) fireAlert(st,'hunt',`إشارة الصياد: ${dirOf(st.sym)>0?'شراء':'بيع'} عند ${fmt(quote,st.dec)} · وقف ${fmt(quote-dirOf(st.sym)*hkDepth(S.hkP)*J,st.dec)}`); }
+    if(!spike&&m>1&&st.sp[m-2]&&S.hkMode==='single'&&S.alerts.hunt&&(!S.alerts.onlyCur||st.sym===S.symbol)){ const J=turnJ(st); if(fin(J)) fireAlert(st,'hunt',`إشارة الصياد: ${dirOf(st.sym)>0?'شراء':'بيع'} عند ${fmt(quote,st.dec)} · وقف ${fmt(quote-dirOf(st.sym)*hkDepth(S.hkP)*J,st.dec)}`); }
     const s=st.live.state;
     const nowMs=Date.now();
     if(s==='hot' && st.prevState!=='hot' && nowMs-(st.lastHotAlert||0)>120000){ st.lastHotAlert=nowMs; fireAlert(st,'hot',`دخل المنطقة الساخنة · احتمال ${pct(st.live.prob)} للانفجار خلال ${S.H} تك حسب النموذج`); }
@@ -780,6 +781,7 @@ function hkOf(st){
   return {...c,p,D,s,px,M,usd:M*S.pwStake/px,pc,share:pc*px/J,chance:o?1-Math.exp(-left):NaN,left};
 }
 function renderHunter(){
+  const ride=S.hkMode==='ride'; $('hkRide').hidden=!ride; $('hkSingle').hidden=ride; document.querySelectorAll('#hkModeSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===S.hkMode))); if(ride){ renderRide(); return; }
   const tb=$('hkTable').tBodies[0]; document.querySelectorAll('#hkSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.p===S.hkP)));
   const L=S.symbols.map(y=>stores.get(y)).filter(Boolean).map(st=>({st,q:st.A&&st.loaded?hkOf(st):null}));
   if(!L.some(x=>x.q)){ tb.innerHTML='<tr><td colspan="5" class="muted">بانتظار تحليل المؤشرات…</td></tr>'; $('hkNow').innerHTML=''; $('hkMoney').textContent=''; return; }
@@ -799,17 +801,111 @@ function renderHunter(){
 const fmtDur=x=>x<60?`${Math.round(x)} ث`:x<5400?`${Math.round(x/60)} دقيقة`:`${fmt(x/3600,1)} ساعة`;
 /* entries, catches and stops of the last trades as chart markers, plus the open trade's entry and stop lines */
 let hkDrawn='';
-function hkRedraw(){ const st=cur(); if(!st||!st.P.length||!chart||chartSym!==st.sym) return; const q=hkOf(st), k=q?[st.sym,q.p,q.n,q.open?q.open.t:0].join():''; if(k===hkDrawn) return; hkDrawn=k; dirty.chart=true; schedule(); }
+function hkRedraw(){ const st=cur(); if(!st||!st.P.length||!chart||chartSym!==st.sym) return; const c=rideFor(st.sym), q=S.hkMode==='ride'?null:hkOf(st), k=S.hkMode==='ride'?[st.sym,'ride',c?c.open.t0:0].join():q?[st.sym,q.p,q.n,q.open?q.open.t:0].join():''; if(k===hkDrawn) return; hkDrawn=k; dirty.chart=true; schedule(); }
 /* on candles the entry is shown on the bar after the spike bar: on the spike bar itself it would look as if it came first */
 function hkMarkers(st,from){
+  if(S.hkMode==='ride') return rideMarkers(st,from);
   const q=hkOf(st); if(!q) return []; const tk=S.chartMode==='tick', at=t=>tk?t:bucketOf(t), lastB=tk?0:bucketOf(st.T[st.T.length-1]), en=t=>tk?t:Math.min(lastB,bucketOf(t)+ +S.chartMode), z=css('--zone'), up=css('--up'), dn=css('--down'), be=q.s>0?'belowBar':'aboveBar', ar=q.s>0?'arrowUp':'arrowDown', m=[];
   for(const t of q.tr.slice(-150)){ if(t.t0>=from) m.push({time:en(t.t0),position:be,color:z,shape:ar,size:1,text:'دخول'}); if(t.t1>=from) m.push({time:at(t.t1),position:be==='belowBar'?'aboveBar':'belowBar',color:t.why==='caught'?up:dn,shape:t.why==='caught'?'circle':'square',size:1,text:t.why==='caught'?'صيد':'وقف'}); }
   if(q.open&&q.open.t>=from) m.push({time:en(q.open.t),position:be,color:z,shape:ar,size:1,text:'دخول'});
   return m;
 }
 function drawHunterLines(st){
+  if(S.hkMode==='ride'){ drawRideLines(st); return; }
   const q=hkOf(st), o=q&&q.open; if(!o) return; const ser=S.chartMode==='tick'?lineS:candS, add=(price,color,title)=>Turn.lines.push([ser,ser.createPriceLine({price,color,title,lineWidth:2,lineStyle:1,axisLabelVisible:true})]);
   add(o.p,css('--zone'),'دخول'); add(o.stop,css('--down'),'وقف'); Turn.ys=[o.p,o.stop];
+}
+/* ---------------- the ride: one trade held through many spikes ----------------
+   Buying one contract per spike pays one commission per spike, and that commission is the whole expected loss. A Multiplier contract has no
+   expiry and no overnight fee, so one contract can sit through a hundred spikes for one commission. Stop = Deriv's own stop-out (90% of the
+   stake) at the lowest multiplier, target = R times the risk. With a fair price: chance = D/(D+T+overshoot), spikes = D(T+overshoot)/E[X²],
+   distances in average spikes J. Measured spike sizes: E[X²] = 1.477 J², mean overshoot of a level 0.74 J. */
+const RIDE_R=[1,3,10], RIDE_V=1.477, RIDE_O=.74, RIDE_FEE={BOOM1000:1.51,CRASH1000:1.2,BOOM900:1.12,CRASH900:1.07,BOOM600:1.31,CRASH600:1.31,BOOM500:1.18,CRASH500:1.48,BOOM300N:4.8,CRASH300N:6.55};
+function ridePlan(sym,px,J,R=S.rideR,stake=S.pwStake){
+  let pc=Costs.pctOf(sym), ms=Costs.multOf(sym); if(!fin(pc)||!ms){ if(!RIDE_FEE[sym]) return null; pc=RIDE_FEE[sym]*1e-4; ms=[/300/.test(sym)?20:100]; }
+  if(!fin(J)||!(px>0)) return null; const s=dirOf(sym), M=Math.min(...ms), j=J/px, d=.9/M-pc, t=R*.9/M+pc, D=d/j, T=t/j, p=D/(D+T+RIDE_O), risk=.9*stake, win=R*risk, spikes=D*(T+RIDE_O)/RIDE_V;
+  return {sym,s,px,j,pc,M,R,stake,d,t,p,risk,win,fee:pc*M*stake,ev:p*win-(1-p)*risk,spikes,secs:spikes*nominal(sym),stop:px*(1-s*d),tp:px*(1+s*t)};
+}
+const ridePlanOf=st=>st&&st.P.length&&st.A&&st.loaded?ridePlan(st.sym,st.P[st.P.length-1],turnJ(st)):null;
+const Rides={list:[],ok:new Set(),busy:false,dirty:false};
+try{ const o=JSON.parse(localStorage.getItem('bc-rides-v1')||'null'); if(o&&Array.isArray(o.list)) Rides.list=o.list; }catch(e){}
+function rideSave(){ Rides.dirty=false; try{ localStorage.setItem('bc-rides-v1',JSON.stringify({list:Rides.list})); }catch(e){} }
+const rideFor=sym=>Rides.list.find(c=>c.sym===sym&&c.open);
+function rideEnter(c,t,p){ const s=dirOf(c.sym), d=.9/c.M-c.pc, g=c.R*.9/c.M+c.pc; c.open={t0:t,p0:p,stop:p*(1-s*d),tp:p*(1+s*g),spk:0,seen:t,last:p}; }
+const rideMoney=(c,p)=>Math.max(-.9*c.stake,(dirOf(c.sym)*(p/c.open.p0-1)-c.pc)*c.M*c.stake);
+const rideChance=(c,p)=>{ const s=dirOf(c.sym), a=Math.max(0,s*(p-c.open.stop)), b=Math.max(0,s*(c.open.tp-p)); return a/(a+b+RIDE_O*c.j*p); };
+/* a win is booked at the target itself, not at the top of the spike that crossed it: the cautious reading of a take-profit order */
+function rideExit(c,t,p,why,pn){ const o=c.open, pnl=why==='tp'?c.R*.9*c.stake:why==='stop'?-.9*c.stake:rideMoney(c,p);
+  c.done.push({t0:o.t0,t1:t,p0:o.p0,p1:p,why,pnl,spk:o.spk}); if(c.done.length>200) c.done.shift(); const a=c.agg; a.n++; a.w+=pnl>0; a.pnl+=pnl; a.spk+=o.spk; a.fee+=c.pc*c.M*c.stake; c.open=null; Rides.dirty=true;
+  if(why!=='manual'&&c.auto) rideEnter(c,t,pn); }
+/* one tick or one closed minute; false once the ride has ended for good */
+function rideStep(c,t,lo,hi,last,spike){
+  const o=c.open; if(!o||t<=o.seen) return !!o; const s=dirOf(c.sym); if(spike) o.spk++; o.seen=t; o.last=last; Rides.dirty=true;
+  if(s>0?lo<=o.stop:hi>=o.stop){ rideExit(c,t,o.stop,'stop',last); return !!c.open; }
+  if(s>0?hi>=o.tp:lo<=o.tp){ rideExit(c,t,o.tp,'tp',last); return !!c.open; }
+  return true;
+}
+function rideTick(st,t,p,start){
+  for(const c of Rides.list){ if(c.sym!==st.sym||!c.open||!Rides.ok.has(c.id)) continue; if(t-c.open.seen>GAP_S){ Rides.ok.delete(c.id); continue; }
+    const n=c.agg.n; rideStep(c,t,p,p,p,start); if(c.agg.n>n){ const d=c.done[c.done.length-1]; rideSave(); fireAlert(st,'ride',`انتهى الركوب ${d.why==='tp'?'عند الهدف':'عند الوقف'}: ${usdS(d.pnl,1)} بعد ${fmtInt(d.spk)} انفجار${c.auto?'، ودخل من جديد':''}`,true); dirty.chart=true; } }
+}
+/* what happened while the page was closed: stored ticks when they reach back far enough, otherwise Deriv's minute bars */
+async function rideSync(){
+  if(Rides.busy||S.mode!=='live') return; Rides.busy=true;
+  try{ for(const c of Rides.list){ if(!c.open||Rides.ok.has(c.id)) continue; const st=stores.get(c.sym); if(!st||!st.loaded||!st.P.length||!st.A||st.A.insufficient||st.buffer) continue;
+    const n0=c.agg.n; let ok=true;
+    const cover=()=>{ const k=lowerBound(st.T,c.open.seen); if(st.T[0]>c.open.seen+GAP_S) return false; for(let i=Math.max(1,k);i<st.T.length;i++) if(st.T[i]-st.T[i-1]>GAP_S) return false; return true; };
+    for(let guard=0;c.open&&!cover()&&guard<60;guard++){
+      const from=Math.ceil((c.open.seen+1)/60)*60, tq=st.T[st.T.length-1]; if(from+60>tq) break; let r;
+      try{ r=await wsSend({ticks_history:c.sym,start:from,end:Math.min(from+1999*60,tq),count:2000,style:'candles',granularity:60}); }catch(e){ ok=false; await sleep(/RateLimit/i.test(e&&e.code||'')?8000:1500); break; }
+      const L=(r.candles||[]).filter(q=>+q.epoch>=from&&+q.epoch+60<=tq); if(!L.length){ if(from+1999*60<tq){ c.open.seen=from+1999*60; continue; } break; }
+      for(const q of L){ if(!c.open) break; const cl=+q.close; rideStep(c,+q.epoch+59,+q.low,+q.high,cl,dirOf(c.sym)*(cl/c.open.last-1)>.35*c.j); } await sleep(1100); }
+    if(!ok) continue;
+    if(c.open){ let i=lowerBound(st.T,c.open.seen+1); for(;i<st.T.length&&c.open;i++) rideStep(c,st.T[i],st.P[i],st.P[i],st.P[i],st.sp[i]&&!(i&&st.sp[i-1])); }
+    Rides.ok.add(c.id); if(c.agg.n>n0) toast(`${prettySym(c.sym)}: انتهى الركوب ${fmtInt(c.agg.n-n0)} مرة أثناء غيابك`); rideSave(); renderRide(); } }
+  finally{ Rides.busy=false; }
+}
+setInterval(()=>{ rideSync(); if(Rides.dirty) rideSave(); },5000); window.addEventListener('pagehide',()=>{ if(Rides.dirty) rideSave(); });
+function rideStart(syms){
+  if(S.mode!=='live'){ toast('الركوب الورقي يعمل على بيانات Deriv الحية فقط'); return; } let k=0;
+  for(const sym of syms){ if(rideFor(sym)) continue; const st=stores.get(sym), q=ridePlanOf(st); if(!q||!fin(Costs.pctOf(sym))) continue; const n=st.P.length-1;
+    const c={id:`${sym}-${Date.now().toString(36)}`,sym,R:q.R,stake:q.stake,auto:S.rideAuto,M:q.M,pc:q.pc,j:q.j,createdAt:Date.now()/1000,open:null,done:[],agg:{n:0,w:0,pnl:0,spk:0,fee:0}}; rideEnter(c,st.T[n],st.P[n]); Rides.list.unshift(c); Rides.ok.add(c.id); k++; }
+  if(!k){ toast('انتظر حتى يكتمل تحميل المؤشر وعمولته ثم أعد المحاولة'); return; } rideSave(); dirty.chart=true; schedule(); renderHunter(); toast(k>1?`بدأ الركوب الورقي على ${k} مؤشرات`:'بدأ الركوب الورقي');
+}
+const fmtSpan=x=>x<5400?fmtDur(x):x<172800?`${fmtInt(Math.round(x/3600))} ساعة`:`${fmt(x/86400,1)} يوم`;
+function renderRide(){
+  const L=S.symbols.map(y=>stores.get(y)).filter(Boolean).map(st=>({st,q:ridePlanOf(st)})), tb=$('rdTable').tBodies[0], st=cur(), q=ridePlanOf(st), c=st&&rideFor(st.sym), f=v=>fmt(v,st.dec);
+  document.querySelectorAll('#rdSeg button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.r===S.rideR)));
+  const best=Math.min(...L.filter(x=>x.q).map(x=>x.q.fee/x.q.risk));
+  tb.innerHTML=L.map(({st:x,q:z})=>{ const nm=`<button type="button" class="linkish" data-hk="${esc(x.sym)}">${esc(prettySym(x.sym))}</button>`; if(!z) return `<tr><td>${nm}</td><td colspan="4" class="muted">قيد التحميل</td></tr>`;
+    return `<tr${x.sym===S.symbol?' class="on"':''}><td>${nm} <span class="tagp hot">${z.s>0?'شراء':'بيع'} ×${z.M}</span>${z.fee/z.risk<=best+1e-9?' <span class="tagp">أقل عمولة</span>':''}</td><td class="n neg">${fmt(z.stop,x.dec)}</td><td class="n pos">${fmt(z.tp,x.dec)}</td><td class="n">${fmtInt(Math.round(z.spikes))}</td><td>${fmtSpan(z.secs)}</td></tr>`; }).join('');
+  const k=c&&st.P.length?(()=>{ const o=c.open, p=st.P[st.P.length-1], m=rideMoney(c,p); return [['الربح الآن',usdS(m,1),`من ${usdS(-.9*c.stake)} إلى ${usdS(c.R*.9*c.stake,1)}`],['فرصة الهدف الآن',pct(rideChance(c,p),0),`الهدف ${f(o.tp)}`],['انفجارات ركبتها',fmtInt(o.spk),`منذ ${fmtSpan(st.T[st.T.length-1]-o.t0)}`],['الوقف',f(o.stop),`الدخول ${f(o.p0)}`]]; })()
+    :q?[['الدخول الآن',`${q.s>0?'شراء':'بيع'} ×${q.M}`,`السعر ${f(q.px)}`],['الهدف',f(q.tp),`ربح ${usdS(q.win,1)}`],['الوقف',f(q.stop),`خسارة ${usdS(-q.risk)}`],['فرصة الهدف قبل الوقف',pct(q.p,0),`نحو ${fmtInt(Math.round(q.spikes))} انفجاراً بعمولة واحدة`]]:[];
+  $('rdNow').innerHTML=k.map(x=>`<div class="kpi"><span class="lab">${x[0]}</span><span class="val">${x[1]}</span><span class="sub">${x[2]}</span></div>`).join('');
+  $('rdMoney').innerHTML=q?`برهان ${usdS(q.stake)} على ${esc(prettySym(st.sym))}: تخاطر بـ${usdS(q.risk)} لتربح ${usdS(q.win)}. الصفقة تركب نحو <b>${fmtInt(Math.round(q.spikes))} انفجاراً خلال ${fmtSpan(q.secs)}</b> في المتوسط، وتدفع عمولة واحدة ${usdS(q.fee)} بدل ${usdS(q.fee*q.spikes)} لو صدت كل انفجار بصفقة. <b>المتوقع للصفقة ${usdS(q.ev)}.</b>`:'بانتظار تحليل المؤشر…';
+  const b=$('rdGo'), live=S.mode==='live'; b.disabled=!live||!!c||!q; b.textContent=c?`${prettySym(st.sym)} راكب الآن`:`اركب ${prettySym(S.symbol)} ورقياً`; $('rdAll').disabled=!live||S.symbols.every(y=>rideFor(y));
+  $('rdDo').innerHTML=q?`<b>لتجربتها على حساب Deriv التجريبي:</b> Multipliers، ثم ${esc(prettySym(st.sym))}، ثم ${q.s>0?'Up':'Down'} بمضاعف ×${q.M} ورهان ${usdS(q.stake)}، وحدد Take profit عند ${usdS(q.win)}. الوقف تلقائي: Deriv يغلق الصفقة عند خسارة 90% من الرهان.`:'';
+  renderRides();
+}
+function renderRides(){
+  const box=$('rdLive'); box.hidden=!Rides.list.length; if(box.hidden) return;
+  let spk=0,fee=0,pnl=0,flo=0; const rows=Rides.list.map(c=>{ const st=stores.get(c.sym), o=c.open, a=c.agg, one=c.pc*c.M*c.stake, p=S.mode==='live'&&st&&st.P.length?st.P[st.P.length-1]:o?o.last:NaN, m=o?rideMoney(c,p):0; spk+=a.spk+(o?o.spk:0); fee+=a.fee+(o?one:0); pnl+=a.pnl; flo+=m;
+    const s=dirOf(c.sym), pos=o?Math.max(0,Math.min(1,s*(p-o.stop)/(s*(o.tp-o.stop)))):0, e0=o?s*(o.p0-o.stop)/(s*(o.tp-o.stop)):0;
+    return `<tr><td><button type="button" class="linkish" data-hk="${esc(c.sym)}">${esc(prettySym(c.sym))}</button> <span class="tagp">1:${c.R}</span><div class="muted small">${o?(Rides.ok.has(c.id)?`منذ ${fmtSpan(Date.now()/1000-o.t0)}`:'يراجع ما فاته…'):'انتهى'}${a.n?` · أُغلق ${fmtInt(a.n)}، ربح ${fmtInt(a.w)}`:''}</div></td><td>${o?`<div class="rdbar" role="img" aria-label="السعر عند ${pct(pos,0)} من المسافة بين الوقف والهدف"><i style="left:${(100*e0).toFixed(1)}%"></i><b style="left:${(100*pos).toFixed(1)}%"></b></div><div class="muted small">فرصة الهدف ${pct(rideChance(c,p),0)}</div>`:'—'}</td><td class="n">${fmtInt(a.spk+(o?o.spk:0))}</td><td class="n ${a.pnl+m>0?'pos':a.pnl+m<0?'neg':''}">${usdS(a.pnl+m,1)}</td><td><button type="button" class="btn" data-ride="${esc(c.id)}">${o?'إغلاق':'حذف'}</button></td></tr>`; });
+  $('rdRides').tBodies[0].innerHTML=rows.join('');
+  const single=Rides.list.reduce((x,c)=>x+(c.agg.spk+(c.open?c.open.spk:0))*c.pc*c.M*c.stake,0);
+  $('rdSum').innerHTML=`<b>${fmtInt(spk)} انفجاراً بعمولات ${usdS(fee)}</b>، ولو صدت كل انفجار بصفقة لدفعت ${usdS(single)}. الرصيد المغلق ${usdS(pnl,1)}، والعائم ${usdS(flo,1)}.`;
+}
+function drawRideLines(st){
+  const c=rideFor(st.sym); if(!c) return; const o=c.open, ser=S.chartMode==='tick'?lineS:candS, add=(price,color,title)=>Turn.lines.push([ser,ser.createPriceLine({price,color,title,lineWidth:2,lineStyle:1,axisLabelVisible:true})]);
+  add(o.p0,css('--zone'),'دخول'); add(o.stop,css('--down'),'وقف'); add(o.tp,css('--up'),'هدف'); if(!S.range) Turn.ys=[o.p0,o.stop,o.tp];
+}
+/* with a ride open: its entry, then every spike it sat through */
+function rideMarkers(st,from){
+  const c=rideFor(st.sym), s=dirOf(st.sym), tk=S.chartMode==='tick', at=t=>tk?t:bucketOf(t), be=s>0?'belowBar':'aboveBar', ab=s>0?'aboveBar':'belowBar', m=[], t0=c?c.open.t0:Infinity; let k=0;
+  if(c&&t0>=from) m.push({time:at(t0),position:be,color:css('--zone'),shape:s>0?'arrowUp':'arrowDown',size:1,text:'ركوب'});
+  for(const e of st.ev){ const t=st.T[e]; if(t>t0) k++; if(t<from) continue; m.push(t>t0?{time:at(t),position:ab,color:css('--up'),shape:'circle',size:1,text:String(k)}:{time:at(t),position:be,color:s>0?css('--up'):css('--down'),shape:s>0?'arrowUp':'arrowDown',size:1}); }
+  return m.sort((x,y)=>x.time-y.time);
 }
 function chartTick(st,spikeStart){
   if(!chart||S.view!=='analysis'||chartSym!==st.sym) return;
@@ -1581,8 +1677,8 @@ const ruleName=p=>p.rule.startsWith('f:')?(DE.RULE.find(r=>r.k===p.rule.slice(2)
 
 /* ---------------- alerts ---------------- */
 const alertLog=[]; let unread=0, audio=null;
-function fireAlert(st,kind,text){
-  if(!S.alerts[kind]) return; if(S.alerts.onlyCur && st.sym!==S.symbol) return;
+function fireAlert(st,kind,text,all){
+  if(!S.alerts[kind]) return; if(!all && S.alerts.onlyCur && st.sym!==S.symbol) return;
   alertLog.unshift({t:Date.now(),sym:st.sym,kind,text}); if(alertLog.length>100) alertLog.pop();
   unread++; $('alertBadge').textContent=unread>99?'99+':String(unread); $('alertBadge').hidden=false;
   if(!$('drawer').hidden) renderAlertLog();
@@ -1662,7 +1758,17 @@ if(!HK_P.includes(S.hkP)) S.hkP=.95;
 if(!['entry','turn','hunter'].includes(S.layer)||!S.hkSeen){ S.layer='hunter'; S.hkSeen=true; }
 $('layerSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-l]'); if(!b) return; S.layer=b.dataset.l; save(); dirty.chart=true; schedule(); renderEntry(); });
 $('hkSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.hkP=+b.dataset.p; save(); renderHunter(); if(S.layer==='hunter'){ dirty.chart=true; schedule(); } } });
-$('hkTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-hk]'); if(b) setSymbol(b.dataset.hk); });
+$('hunter').addEventListener('click',e=>{ const b=e.target.closest('button[data-hk]'); if(b){ setSymbol(b.dataset.hk); return; }
+  const r=e.target.closest('button[data-ride]'); if(!r) return; const i=Rides.list.findIndex(c=>c.id===r.dataset.ride), c=Rides.list[i]; if(!c) return;
+  if(c.open){ const st=stores.get(c.sym); if(S.mode!=='live'||!Rides.ok.has(c.id)||!st||!st.P.length){ toast('انتظر حتى يتصل الموقع ويراجع ما فاته'); return; } rideExit(c,st.T[st.T.length-1],st.P[st.P.length-1],'manual'); }
+  else { if(!confirm('حذف هذا الركوب وسجله؟')) return; Rides.list.splice(i,1); }
+  rideSave(); dirty.chart=true; schedule(); renderHunter(); });
+if(!['ride','single'].includes(S.hkMode)) S.hkMode='ride'; if(!RIDE_R.includes(S.rideR)) S.rideR=3;
+$('hkModeSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(b){ S.hkMode=b.dataset.m; save(); renderHunter(); dirty.chart=true; schedule(); } });
+$('rdSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-r]'); if(b){ S.rideR=+b.dataset.r; save(); renderHunter(); } });
+$('rdGo').addEventListener('click',()=>rideStart([S.symbol])); $('rdAll').addEventListener('click',()=>rideStart(S.symbols));
+$('rdAuto').checked=S.rideAuto; $('rdAuto').addEventListener('change',e=>{ S.rideAuto=e.target.checked; Rides.list.forEach(c=>c.auto=S.rideAuto); rideSave(); save(); });
+$('rdStake').value=S.pwStake; $('rdStake').addEventListener('input',e=>{ const v=+e.target.value; if(v>=1&&v<=1000){ S.pwStake=v; $('pwStake').value=v; save(); renderHunter(); } });
 $('hkRec').addEventListener('click',()=>recordPatient([S.symbol],S.hkP));
 $('tmSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(!b) return; const st=cur(); Turn.mode=b.dataset.m; if(Turn.mode==='now'&&st&&st.P.length) Turn.now={sym:st.sym,p:st.P[st.P.length-1],t:st.T[st.T.length-1]}; if(st){ try{ drawTurnLines(st); }catch(err){} renderTurn(); } });
 $('pwTable').addEventListener('click',e=>{ const b=e.target.closest('button[data-pw]'); if(b) recordPatient([b.dataset.pw]); });
@@ -1671,7 +1777,7 @@ $('enAll').addEventListener('click',()=>recordZones(S.symbols));
 $('pwAll').addEventListener('click',()=>recordPatient(S.symbols));
 $('pwSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-p]'); if(b){ S.pwP=+b.dataset.p; save(); renderPatient(); } });
 if(![.8,.9,.95].includes(S.pwP)) S.pwP=.95; if(!(S.pwStake>=1)) S.pwStake=10;
-$('pwStake').value=S.pwStake; $('pwStake').addEventListener('input',e=>{ const v=+e.target.value; if(v>=1&&v<=1000){ S.pwStake=v; save(); renderPatient(); } });
+$('pwStake').value=S.pwStake; $('pwStake').addEventListener('input',e=>{ const v=+e.target.value; if(v>=1&&v<=1000){ S.pwStake=v; $('rdStake').value=v; save(); renderPatient(); } });
 $('realCost').checked=S.realCost; $('realCost').addEventListener('change',e=>{ S.realCost=e.target.checked; save(); fillCosts(); refreshStats(); dirty.cmp=true; });
 $('dRun').addEventListener('click',()=>{ Deep.forced=true; runDeep(); }); $('dAuto').checked=!!S.deepAuto; $('dAuto').addEventListener('change',e=>{ S.deepAuto=e.target.checked; save(); });
 $('jSym').addEventListener('change',fillCosts);
@@ -1692,7 +1798,7 @@ $('closeDrawer').addEventListener('click',()=>openDrawer(false));
 $('scrim').addEventListener('click',()=>openDrawer(false));
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('drawer').hidden) openDrawer(false); });
 $('clearLog').addEventListener('click',()=>{ alertLog.length=0; renderAlertLog(); });
-[['alHunt','hunt'],['alHot','hot'],['alSpike','spike'],['alTss','tss'],['alOnlyCur','onlyCur']].forEach(([id,k])=>{ $(id).checked=!!S.alerts[k]; $(id).addEventListener('change',e=>{ S.alerts[k]=e.target.checked; save(); }); });
+[['alRide','ride'],['alHunt','hunt'],['alHot','hot'],['alSpike','spike'],['alTss','tss'],['alOnlyCur','onlyCur']].forEach(([id,k])=>{ $(id).checked=!!S.alerts[k]; $(id).addEventListener('change',e=>{ S.alerts[k]=e.target.checked; save(); }); });
 $('alTssPct').value=S.alerts.tssPct; $('alTssPct').addEventListener('change',e=>{ S.alerts.tssPct=Math.min(99,Math.max(50,+e.target.value||90)); save(); stores.forEach(st=>st.tssAlerted=false); });
 $('alSound').addEventListener('change',e=>{ S.alerts.sound=e.target.checked; if(S.alerts.sound){ try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume&&audio.resume(); }catch(_){ } } });
 $('alNotif').checked=!!S.alerts.notif;
@@ -1720,7 +1826,7 @@ $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $(
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
+if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

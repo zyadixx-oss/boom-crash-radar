@@ -307,3 +307,29 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 #hkNow{grid-template-columns:repeat(4,minmax(0,1fr))}
 #hkNow .val{font-size:1.05rem}
 @media (max-width:640px){ #hkNow{grid-template-columns:repeat(2,minmax(0,1fr))} }
+#hunter h4{margin:16px 0 6px;font-size:.9rem;font-weight:600}
+.rdctl{align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#rdStake{width:84px}
+#rdNow{grid-template-columns:repeat(4,minmax(0,1fr))}
+#rdNow .val{font-size:1.05rem}
+#rdBar{flex-wrap:wrap;gap:8px}
+#rdTable tr.on td{background:var(--zone-soft)}
+.rdbar{position:relative;direction:ltr;height:8px;min-width:120px;border-radius:4px;background:linear-gradient(90deg,color-mix(in srgb,var(--down) 45%,transparent),var(--surface-3) 35%,color-mix(in srgb,var(--up) 45%,transparent));margin:4px 0}
+.rdbar b{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink)}
+.rdbar i{position:absolute;top:0;width:2px;height:8px;margin-left:-1px;background:var(--zone)}
+@media (max-width:640px){
+  #rdNow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rdTable,#rdTable thead,#rdTable tbody,#rdRides,#rdRides thead,#rdRides tbody{display:block;min-width:0;width:100%}
+  #rdTable tr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.9fr)}
+  #rdRides tr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.7fr) minmax(0,.9fr) auto}
+  #rdTable th:first-child,#rdRides thead{display:none}
+  #rdTable tbody td:first-child,#rdRides tbody td:first-child{grid-column:1/-1;border-bottom:0;padding-bottom:0}
+  #rdTable td[colspan]{grid-column:1/-1}
+  #rdTable th,#rdTable td,#rdRides td{padding-inline:6px} #rdTable td.n,#rdRides td.n{font-size:.76rem}
+  #rdTable th{white-space:normal} #rdMonths th,#rdMonths td{padding-inline:5px;white-space:normal;font-size:.78rem} #rdMonths{min-width:0}
+  .rdbar{min-width:90px}
+}
+#hkRide,#hkSingle{display:flex;flex-direction:column;gap:12px;min-width:0}
+#hkRide[hidden],#hkSingle[hidden]{display:none}
+#hkRide .toolbar,#hkSingle .toolbar,#hunter h4{margin:0} #hunter h4{margin-top:6px} #rdLive{display:flex;flex-direction:column;gap:8px} #rdLive[hidden]{display:none}
+#rdNow .kpi:last-child,#hkNow .kpi:last-child{grid-column:auto}
