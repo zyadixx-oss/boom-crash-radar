@@ -41,14 +41,14 @@ const X_NAMES = ['مدة الانتظار','مدة الانتظار ÷ N','RSI',
 const DEPTHS=[30000,86400,200000,400000];
 const S = { symbol:'BOOM1000', depth:(window.innerWidth<700?86400:200000), H:20, sens:8, view:'board', chartMode:'tick', range:900, customUrl:'', theme:'',
   kIdx:HUNT_KS.indexOf(100), pwP:.95, pwStake:10, entP:'mid', layer:'hunter', hkMode:'ride', rideR:3, rideTries:3, hkP:.95, hkSeen:false, cost:0, realCost:true, deepAuto:false, kind:'all', flags:{long:false,edge:false,hot:false}, sort:{key:'tss',dir:-1}, evMetric:'z',
-  symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
-  alerts:{hot:false,spike:true,hunt:true,ride:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
+  br:null, symbols:FALLBACK.slice(), mode:'connecting', armedAt:Infinity,
+  alerts:{br:true,hot:false,spike:true,hunt:true,ride:true,tss:false,tssPct:90,onlyCur:true,sound:false,notif:false} };
 const stores = new Map();
 function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,version:0,analyzing:false,pendingAnalyze:false,since:0,live:null,loaded:false,buffer:null,prevState:'none',tssAlerted:false,targetDepth:SCAN_DEPTH,extending:false}; }
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkMode','rideR','rideTries','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkMode','rideR','rideTries','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort','br'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -141,6 +141,7 @@ function onTick(st,epoch,quote){
   if(start){ st.ev.push(m-1); if(st.A) { addTape({sym:st.sym,t:epoch,size:quote-st.P[m-2],gap:prevGap(st)},true); st.flash=true; } }
   tickCount++;
   if(Rides.list.length&&S.mode==='live') rideTick(st,epoch,quote,start);
+  brOnTick(st,epoch,quote);
   computeLive(st);
   if(st.live && st.live.state==='hot') st.hot[m-1]=1;
   // trim
@@ -180,6 +181,7 @@ function flush(){
   else dirty.scan.clear();
   if(S.view==='analysis'){ if(dirty.chart){ renderChart(true); dirty.chart=false; } if(dirty.kpi){ renderKpis(); dirty.kpi=false; } if(dirty.heavy){ renderHeavy(); dirty.heavy=false; } }
   if(S.view==='hunt' && (dirty.hunt||dirty.cmp)){ renderPatient(); renderHuntGrid(); dirty.hunt=false; dirty.cmp=false; renderHuntStatus(); }
+  if(S.view==='bands') brFlush();
   if(S.view==='lab' && dirty.heavy){ renderLabStatus(); dirty.heavy=false; }
 }
 
@@ -598,14 +600,14 @@ function renderTape(){
 /* ---------------- selects ---------------- */
 function buildSelects(){
   const opts=`<optgroup label="Boom">${S.symbols.filter(isBoom).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup><optgroup label="Crash">${S.symbols.filter(s=>!isBoom(s)).map(s=>`<option value="${esc(s)}">${esc(prettySym(s))}</option>`).join('')}</optgroup>`;
-  ['symSel','labSym','huntSym','jSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
+  ['symSel','labSym','huntSym','jSym','brSym'].forEach(id=>{ $(id).innerHTML=opts; $(id).value=S.symbol; });
 }
 function setSymbol(sym){
-  if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym'].forEach(id=>$(id).value=sym); fillCosts();
+  if(!stores.has(sym)) return; S.symbol=sym; save(); ['symSel','labSym','huntSym','brSym'].forEach(id=>$(id).value=sym); fillCosts();
   $('huntOut').querySelectorAll('[data-hunt]').forEach(n=>n.remove()); $('huntEmpty').hidden=false; dirty.hunt=true;
   $('labOut').querySelectorAll('[data-lab]').forEach(n=>n.remove()); $('labEmpty').hidden=false;
   if(S.view!=='board') ensureDepth(sym);
-  dirty.chart=true; dirty.kpi=true; dirty.heavy=true; schedule(); applyChartTheme();
+  dirty.chart=true; dirty.kpi=true; dirty.heavy=true; dirty.br=true; dirty.brMap=true; schedule(); applyChartTheme();
 }
 
 /* ---------------- price chart ---------------- */
@@ -622,6 +624,7 @@ function initChart(){
   applyChartTheme(); return true;
 }
 function applyChartTheme(){
+  brTheme();
   if(chart){
     const muted=css('--muted'), line=css('--line'), surf=css('--surface');
     chart.applyOptions({layout:{background:{type:'solid',color:surf},textColor:muted,fontFamily:'IBM Plex Mono, monospace'},grid:{vertLines:{color:rgba(line,.5)},horzLines:{color:rgba(line,.7)}},rightPriceScale:{borderColor:line},timeScale:{borderColor:line}});
@@ -1729,7 +1732,7 @@ function exportTicks(){
 }
 
 /* ---------------- router + events ---------------- */
-const VIEWS=['board','deep','analysis','hunt','patterns','journal','lab'];
+const VIEWS=['board','deep','analysis','bands','hunt','patterns','journal','lab'];
 function route(){
   const h=(location.hash||'').slice(1), v=VIEWS.includes(h)?h:'board';
   if(S.view!==v) window.scrollTo(0,0);
@@ -1740,6 +1743,7 @@ function route(){
   if(v==='patterns') renderPatterns();
   if(v==='deep'){ renderDeep(); if(!Deep.res&&!Deep.running) runDeep(); }
   if(v==='journal'){ stepJournal(); renderJournal(); }
+  if(v==='bands'){ brPump(); brRenderFwd(); brAll(); }
   schedule();
 }
 window.addEventListener('hashchange',route);
@@ -1758,6 +1762,15 @@ document.addEventListener('click',e=>{
 });
 $('symSel').addEventListener('change',e=>setSymbol(e.target.value));
 $('labSym').addEventListener('change',e=>setSymbol(e.target.value));
+$('brSym').addEventListener('change',e=>{ setSymbol(e.target.value); brPump(); });
+$('brTf').addEventListener('click',e=>{ const b=e.target.closest('button[data-tf]'); if(b) brSet({tf:b.dataset.tf}); });
+$('brPre').addEventListener('change',e=>{ if(e.target.value==='custom') S.br.p=Object.assign({},brPar(S.br.tf)); brSet({pre:e.target.value}); if(S.br.pre==='custom') document.querySelector('.brvals').open=true; });
+$('brAlert').addEventListener('change',e=>{ brSet({alert:e.target.checked}); brPump(); if(S.br.alert) toast('سيصلك تنبيه عند إغلاق الشمعة ما دام الموقع مفتوحاً'); });
+document.querySelector('.brvals .lab-form').addEventListener('change',e=>{ const k=(e.target.id||'').slice(4); if(!k) return; const p=Object.assign({},brPar(S.br.tf)); p[k]=k==='inv'?e.target.checked:+e.target.value; e.target.blur(); S.br.p=p; brFix(); brSet({pre:'custom'}); });
+$('brMapSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(b) brSet({map:b.dataset.m}); });
+$('brMap').addEventListener('click',e=>{ const b=e.target.closest('button[data-br]'); if(!b) return; setSymbol(b.dataset.br); brSet({tf:b.dataset.tf}); $('brTitle').scrollIntoView({block:'center'}); });
+$('brRes').addEventListener('click',e=>{ const b=e.target.closest('button[data-brtf]'); if(b){ brSet({tf:b.dataset.brtf}); $('brTitle').scrollIntoView({block:'center'}); } });
+$('brFwd').addEventListener('click',e=>{ const b=e.target.closest('button[data-brw]'), w=b&&BRD.watch.find(x=>x.id===b.dataset.brw); if(!w) return; if(w.sym) setSymbol(w.sym); if(w.pre) brSet({pre:w.pre,tf:w.tf}); else { S.br.p=Object.assign({},w.p); brSet({pre:'custom',tf:w.tf}); } $('brTitle').scrollIntoView({block:'center'}); });
 $('huntSym').addEventListener('change',e=>setSymbol(e.target.value));
 $('boardBody').addEventListener('keydown',e=>{ const tr=e.target.closest('tr[data-sym]'); if(tr && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); setSymbol(tr.dataset.sym); location.hash='#analysis'; } });
 $('kSlider').addEventListener('input',e=>{ S.kIdx=+e.target.value; updateK(); });
@@ -1830,14 +1843,16 @@ const mq=matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener&&mq.add
 new MutationObserver(applyChartTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 setInterval(()=>{ if(S.view==='board') { S.symbols.forEach(markScan); dirty.tape=true; schedule(); } },5000);
 
+/*@include bands*/
+
 /* ---------------- boot ---------------- */
-restore();
+restore(); brFix();
 $('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('wsUrl').value=S.customUrl||'';
 $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $('costIn').value=String(S.cost);
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
+if(/[?&]debug\b/.test(location.search)) window.__bc={BR,BrV,wsSend,BRD,brCell,brForward,stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

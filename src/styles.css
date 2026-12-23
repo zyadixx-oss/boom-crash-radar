@@ -337,3 +337,21 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 #hkRide[hidden],#hkSingle[hidden]{display:none}
 #hkRide .toolbar,#hkSingle .toolbar,#hunter h4{margin:0} #hunter h4{margin-top:6px} #rdLive{display:flex;flex-direction:column;gap:8px} #rdLive[hidden]{display:none}
 #rdNow .kpi:last-child,#hkNow .kpi:last-child{grid-column:auto}
+
+/* RSI + Bollinger */
+.brtf{flex-wrap:wrap} .brtf button{font-family:var(--font-mono)}
+.brvals{gap:0} .brvals[open]{gap:12px} .brvals summary{cursor:pointer;font-weight:500}
+.brchart{height:500px} #brChart{position:absolute;inset:0}
+#view-bands .kpi .val[data-d="up"]{color:var(--up)} #view-bands .kpi .val[data-d="down"]{color:var(--down)}
+#brTitle{font-family:var(--font-display)} #brK4 .val{font-size:1.02rem;white-space:nowrap}
+#brMap th,#brMap td{padding:2px;border:0;text-align:center} #brMap th[scope]{text-align:right;color:var(--ink);font-size:.8rem;padding-inline-end:8px}
+#brMap button{width:100%;min-width:54px;height:30px;border:1px solid var(--line);border-radius:5px;background:var(--surface-2);color:var(--muted);font-family:var(--font-mono);font-size:.76rem;cursor:pointer;direction:ltr;--c:var(--muted);--o:.25}
+#brMap button[data-d="up"]{--c:var(--up)} #brMap button[data-d="down"]{--c:var(--down)}
+#brMap button[data-d="up"],#brMap button[data-d="down"]{color:var(--ink);background:color-mix(in srgb,var(--c) calc(var(--o)*42%),var(--surface-2));border-color:color-mix(in srgb,var(--c) calc(var(--o)*70%),var(--line))}
+#brMap button[data-f="1"]{font-weight:600;box-shadow:inset 0 0 0 1px var(--c)}
+#brMap th[scope]{position:sticky;inset-inline-start:0;background:var(--surface);z-index:1} #brMap button:hover{border-color:var(--ink-2)} #brMap button[aria-pressed="true"]{outline:2px solid var(--zone);outline-offset:-1px}
+#brRes .brsep{border-inline-start:1px solid var(--line)} #brRes tr.on td{background:var(--zone-soft)} #brRes thead th{text-align:right;vertical-align:bottom}
+@media (max-width:640px){ .brchart{height:400px} #brMap button{min-width:44px} #brRes th,#brRes td,#brFwd th,#brFwd td{padding-inline:6px} #brFwd th{white-space:normal} #brK4 .val{font-size:.92rem} .brtf button{padding:4px 9px} }
+.brul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px}
+#view-bands .lab-form input[type=number],#view-bands .lab-form select{box-sizing:border-box;width:100%}
+#brK1 .val{direction:rtl}
