@@ -48,7 +48,7 @@ function newStore(sym){ return {sym,P:[],T:[],sp:[],hot:[],ev:[],dec:2,A:null,ve
 function ensureStores(){ S.symbols.forEach(s=>{ if(!stores.has(s)) stores.set(s,newStore(s)); }); }
 const cur = () => stores.get(S.symbol);
 
-const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkMode','rideR','rideTries','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort','br'];
+const SAVE_KEYS=['symbol','depth','H','sens','chartMode','customUrl','theme','kIdx','pwP','pwStake','entP','layer','hkMode','rideR','rideTries','hkP','hkSeen','cost','realCost','deepAuto','kind','flags','sort','br','rl'];
 function save(){ try{ const o={alerts:S.alerts}; SAVE_KEYS.forEach(k=>o[k]=S[k]); localStorage.setItem('bc-radar-v3',JSON.stringify(o)); }catch(e){} }
 function restore(){ try{ const o=JSON.parse(localStorage.getItem('bc-radar-v3')||localStorage.getItem('bc-radar-v2')||'null'); if(o){ SAVE_KEYS.forEach(k=>{ if(o[k]!=null) S[k]=o[k]; }); if(o.alerts) Object.assign(S.alerts,o.alerts); S.alerts.sound=false; if(!(S.kIdx>=0&&S.kIdx<HUNT_KS.length)) S.kIdx=HUNT_KS.indexOf(100); if(EXCLUDED.test(S.symbol)) S.symbol=FALLBACK[0]; if(!DEPTHS.includes(+S.depth)) S.depth=DEPTHS.reduce((a,b)=>Math.abs(b-S.depth)<Math.abs(a-S.depth)?b:a); } }catch(e){} }
 
@@ -1732,7 +1732,7 @@ function exportTicks(){
 }
 
 /* ---------------- router + events ---------------- */
-const VIEWS=['board','deep','analysis','bands','hunt','patterns','journal','lab'];
+const VIEWS=['board','real','deep','analysis','bands','hunt','patterns','journal','lab'];
 function route(){
   const h=(location.hash||'').slice(1), v=VIEWS.includes(h)?h:'board';
   if(S.view!==v) window.scrollTo(0,0);
@@ -1744,6 +1744,7 @@ function route(){
   if(v==='deep'){ renderDeep(); if(!Deep.res&&!Deep.running) runDeep(); }
   if(v==='journal'){ stepJournal(); renderJournal(); }
   if(v==='bands'){ brPump(); brRenderFwd(); brAll(); }
+  if(v==='real'){ rlAll(); rlPump(); }
   schedule();
 }
 window.addEventListener('hashchange',route);
@@ -1769,6 +1770,11 @@ $('brAlert').addEventListener('change',e=>{ brSet({alert:e.target.checked}); brP
 document.querySelector('.brvals .lab-form').addEventListener('change',e=>{ const k=(e.target.id||'').slice(4); if(!k) return; const p=Object.assign({},brPar(S.br.tf)); if(k==='trail') p.tp=e.target.checked?0:Math.max(1,p.sl); else p[k]=k==='inv'?e.target.checked:+e.target.value; if(k==='tp'&&!(p.tp>0)) p.tp=.25; e.target.blur(); S.br.p=p; brFix(); brSet({pre:'custom'}); });
 $('brMapSeg').addEventListener('click',e=>{ const b=e.target.closest('button[data-m]'); if(b) brSet({map:b.dataset.m}); });
 $('brMap').addEventListener('click',e=>{ const b=e.target.closest('button[data-br]'); if(!b) return; setSymbol(b.dataset.br); brSet({tf:b.dataset.tf}); $('brTitle').scrollIntoView({block:'center'}); });
+[['rlAmt','amt'],['rlStart','start'],['rlAdd','add'],['rlYrs','yrs']].forEach(([i,k])=>$(i).addEventListener('change',e=>{ const v=parseFloat(e.target.value); if(fin(v)) S.rl[k]=v; e.target.blur(); rlSet({}); }));
+$('rlCr').addEventListener('change',e=>rlSet({cr:e.target.checked}));
+$('rlBody').addEventListener('change',e=>{ const i=+e.target.dataset.rl; const off=S.rl.off.filter(x=>x!==i); if(!e.target.checked) off.push(i); if(!RLD.keys.some((_,j)=>(j<16||S.rl.cr)&&!off.includes(j))){ e.target.checked=true; return toast('أبقِ سوقاً واحداً على الأقل'); } rlSet({off}); });
+let rlW=0; addEventListener('resize',()=>{ clearTimeout(rlW); rlW=setTimeout(()=>{ if(S.view==='real') rlChart(); },150); });
+setInterval(rlPump,3000);
 $('brRes').addEventListener('click',e=>{ const b=e.target.closest('button[data-brtf]'); if(b){ brSet({tf:b.dataset.brtf}); $('brTitle').scrollIntoView({block:'center'}); } });
 $('brFwd').addEventListener('click',e=>{ const b=e.target.closest('button[data-brw]'), w=b&&BRD.watch.find(x=>x.id===b.dataset.brw); if(!w) return; if(w.sym) setSymbol(w.sym); if(!w.p) brSet({pre:w.pre,tf:w.tf}); else { S.br.p=Object.assign({},w.p); brSet({pre:'custom',tf:w.tf}); } $('brTitle').scrollIntoView({block:'center'}); });
 $('huntSym').addEventListener('change',e=>setSymbol(e.target.value));
@@ -1846,13 +1852,13 @@ setInterval(()=>{ if(S.view==='board') { S.symbols.forEach(markScan); dirty.tape
 /*@include bands*/
 
 /* ---------------- boot ---------------- */
-restore(); brFix();
+restore(); brFix(); rlFix();
 $('depth').value=String(S.depth); $('horizon').value=String(S.H); $('sens').value=String(S.sens); $('wsUrl').value=S.customUrl||'';
 $('kSlider').max=String(HUNT_KS.length-1); $('kSlider').value=String(S.kIdx); $('costIn').value=String(S.cost);
 $('huntK').innerHTML=HUNT_KS.map(k=>`<option value="${k}">${fmtInt(k)} تك</option>`).join('');
 $('huntK').value=String(kNow()); $('jK').innerHTML=$('huntK').innerHTML; $('jK').value='100';
 jLoad();
-if(/[?&]debug\b/.test(location.search)) window.__bc={BR,BrV,wsSend,BRD,brCell,brPar,brForward,stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
+if(/[?&]debug\b/.test(location.search)) window.__bc={RL,RLD,RlV,rlUse,BR,BrV,wsSend,BRD,brCell,brPar,brForward,stores,S,J,Deep,DE,Costs,planRun,enRun,hkRun,hkOf,Rides,rideSync,rideSave,ridePlanOf,rideCamp,rideStep,rideEnter,chartInfo:()=>{ const s=S.chartMode==="tick"?lineS:candS, r=chart.timeScale().getVisibleLogicalRange(), d=s.data(); return {from:r&&Math.round(r.from),to:r&&Math.round(r.to),n:d.length,extending:cur().extending,len:cur().P.length}; }};
 updateK(); updateChips(); updateHeaders();
 document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.chartMode));
 ensureStores(); buildBoard(); buildSelects(); initChart(); route(); setLoading('جارٍ الاتصال بـ Deriv…');

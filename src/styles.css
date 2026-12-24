@@ -357,3 +357,34 @@ table.heat{font-size:.76rem;border-collapse:separate;border-spacing:2px}
 #brK1 .val{direction:rtl}
 #brMap button[data-d="set"]{color:var(--ink);font-size:.72rem;padding-inline:3px}
 @media (max-width:640px){#brMap button[data-d="set"]{min-width:74px}}
+
+/* real markets */
+:root{--c1:#B86E00;--c2:#2F6FD0}
+:root[data-theme="dark"]{--c1:#D08A12;--c2:#5B93E6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--c1:#D08A12;--c2:#5B93E6}}
+#view-real .rl-c1{background:var(--c1)} #view-real .rl-c2{background:var(--c2)} #view-real .rl-c3{background:var(--muted)}
+#view-real .lab-form{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))} #view-real .lab-form .ctl{min-width:0} #view-real .lab-form input{box-sizing:border-box;min-width:0}
+#view-real .notes h2{color:var(--ink)}
+.rl-tbl{width:100%;border-collapse:collapse;font-size:.84rem}
+.rl-tbl th,.rl-tbl td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.rl-tbl thead th{color:var(--muted);font-weight:500;font-size:.76rem}
+.rl-tbl tbody th{font-weight:500}
+.rl-tbl td.num{text-align:right}
+.rl-tbl tr:last-child>*{border-bottom:0}
+.rl-off td{opacity:.45}
+.rl-tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.78rem;border:1px solid var(--line);color:var(--muted)}
+.rl-tag[data-on="1"]{color:var(--up);border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
+.rl-chg{color:var(--zone);font-weight:600}
+.rl-chart{width:100%;min-height:250px;touch-action:pan-y}
+.rl-chart svg{display:block;max-width:100%}
+.rl-chart text{fill:var(--muted);font:11px var(--font-mono)}
+.rl-chart .e{fill:var(--ink)}
+.rl-chart .g{stroke:var(--line);stroke-width:1}
+.rl-chart .l{fill:none;stroke-width:2;stroke-linejoin:round}
+.rl-chart .l.timed{stroke:var(--c1)} .rl-chart .l.held{stroke:var(--c2)} .rl-chart .l.cash{stroke:var(--muted);stroke-width:1.5}
+.rl-chart .c{stroke:var(--muted);stroke-width:1}
+.rl-chart circle{stroke:var(--surface);stroke-width:2} .rl-chart circle.timed{fill:var(--c1)} .rl-chart circle.held{fill:var(--c2)} .rl-chart circle.cash{fill:var(--muted)}
+.rl-chart [hidden]{display:none}
+#view-real a{color:var(--ink-2)}
+#view-real details summary{cursor:pointer;color:var(--muted);font-size:.84rem}
+@media (max-width:640px){.rl-tbl th,.rl-tbl td{padding:7px 6px} #rlRace th,#rlRace td{white-space:normal} #view-real .rl-tbl tbody th .check{gap:5px}}

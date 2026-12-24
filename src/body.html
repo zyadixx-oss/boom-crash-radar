@@ -6,6 +6,7 @@
     </div>
     <nav class="tabs" aria-label="الأقسام">
       <a href="#board" data-view="board">لوحة الصيد</a>
+      <a href="#real" data-view="real">الأسواق الحقيقية</a>
       <a href="#deep" data-view="deep">المحرك العميق</a>
       <a href="#analysis" data-view="analysis">التحليل</a>
       <a href="#bands" data-view="bands">RSI + بولينجر</a>
@@ -404,6 +405,52 @@
   </section>
 
   <!-- ===================== HUNT ===================== -->
+  <section class="view" id="view-real" hidden>
+    <div class="verdict" id="rlVer" data-v="edge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8M15 7h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b id="rlVerT">—</b><p id="rlVerP"></p></div></div>
+    <section class="kpis" aria-label="نتيجة القاعدة من 1997 إلى 2026">
+      <div class="kpi" id="rlK1"><span class="lab">الربح السنوي، 1997 إلى 2026</span><span class="val">—</span><span class="sub">&nbsp;</span></div>
+      <div class="kpi" id="rlK2"><span class="lab">أكبر هبوط</span><span class="val">—</span><span class="sub">&nbsp;</span></div>
+      <div class="kpi" id="rlK3"><span class="lab">فوق فائدة البنك، سنوياً</span><span class="val">—</span><span class="sub">&nbsp;</span></div>
+      <div class="kpi" id="rlK4"><span class="lab">فترات خاسرة</span><span class="val">—</span><span class="sub">&nbsp;</span></div>
+      <div class="kpi" id="rlK5"><span class="lab">أسوأ 12 شهراً متتالية</span><span class="val">—</span><span class="sub">&nbsp;</span></div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>محفظة هذا الشهر</h2><p id="rlDec"></p></div>
+      <div class="controls"><div class="ctl"><label for="rlAmt">المبلغ ($)</label><input type="number" id="rlAmt" min="1" step="10" inputmode="decimal"></div><label class="check"><input type="checkbox" id="rlCr"> أضف بيتكوين وإيثيريوم</label></div>
+      <div class="tbl-wrap"><table class="rl-tbl"><thead><tr><th>السوق</th><th>الصندوق</th><th>هذا الشهر</th><th>المبلغ</th><th>آخر سعر</th><th>البُعد عن المتوسط</th><th>لو انتهى الشهر الآن</th></tr></thead><tbody id="rlBody"></tbody></table></div>
+      <p class="small muted" id="rlSrc"></p>
+      <p class="small muted">أزل العلامة عن سوق لتستبعده، فتتغير كل أرقام الصفحة. اختيار الأسواق بعد رؤية نتائجها يجمّل الماضي ولا يحسّن المستقبل.</p>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>كم صارت $100 منذ 1997؟</h2><p>عائد صناديق حقيقية برسومها وتوزيعاتها، بعد تكلفة 0.1% لكل شراء أو بيع.</p></div>
+      <div class="legend"><span><i class="sw line rl-c1"></i>القاعدة</span><span><i class="sw line rl-c2"></i>الاحتفاظ دائماً</span><span><i class="sw line rl-c3"></i>فائدة البنك</span></div>
+      <div id="rlChart" class="rl-chart" dir="ltr"></div>
+      <details><summary>النتائج سنة بسنة</summary><div class="tbl-wrap"><table class="rl-tbl"><thead><tr><th>السنة</th><th>القاعدة</th><th>الاحتفاظ دائماً</th></tr></thead><tbody id="rlYears"></tbody></table></div></details>
+    </section>
+    <div class="grid2">
+      <section class="card">
+        <div class="card-head"><h2>خطة أموالك</h2><p>2,000 مستقبل محتمل مركّب من سنوات الماضي، بافتراض أن القادم يشبهه.</p></div>
+        <div class="lab-form"><div class="ctl"><label for="rlStart">تبدأ بـ ($)</label><input type="number" id="rlStart" min="0" step="10" inputmode="decimal"></div><div class="ctl"><label for="rlAdd">تضيف كل شهر ($)</label><input type="number" id="rlAdd" min="0" step="10" inputmode="decimal"></div><div class="ctl"><label for="rlYrs">عدد السنوات</label><input type="number" id="rlYrs" min="1" max="40" step="1" inputmode="numeric"></div></div>
+        <div class="tbl-wrap"><table class="rl-tbl"><tbody><tr><th scope="row">مجموع إيداعاتك</th><td class="num" id="rlP1"></td></tr><tr><th scope="row">نتيجة سيئة (واحدة من كل 10 أسوأ منها)</th><td class="num" id="rlP2"></td></tr><tr><th scope="row">النتيجة المتوسطة</th><td class="num" id="rlP3"></td></tr><tr><th scope="row">نتيجة جيدة (واحدة من كل 10 أفضل منها)</th><td class="num" id="rlP4"></td></tr></tbody></table></div>
+        <p id="rlPlanSay"></p>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>سباق ورقي منذ 24 ديسمبر 2026</h2><p>$100 لكل طريقة، بأسعار حية ودون مال حقيقي.</p></div>
+        <div class="tbl-wrap"><table class="rl-tbl"><thead><tr><th>الطريقة</th><th>القيمة</th><th>التغيّر</th><th>التفاصيل</th></tr></thead><tbody id="rlRace"></tbody></table></div>
+        <p class="small muted">طريقة Boom وCrash هي أقل مرشح خسارة وجدناه: وقف شمعتين، هدف ثلاثة أضعافه، ومخاطرة 1%. في اختبار سنة كاملة صارت $100 نحو $81. نتيجة أسابيع قليلة لا تثبت شيئاً لأي طريقة.</p>
+      </section>
+    </div>
+    <section class="card notes">
+      <h2>كيف تطبقها، وما حدودها</h2>
+      <p><strong>التطبيق:</strong> مرة في الشهر، بعد آخر إغلاق. قسّم المبلغ بالتساوي على الأسواق المختارة. اشترِ صندوق كل سوق «داخل»، واترك حصة كل سوق «خارج» نقداً.</p>
+      <p><strong>لا تطبقها بعقود CFD.</strong> مع رسوم تبييت قدرها 3% فوق الفائدة، نزل الربح في الاختبار إلى نحو 1.3% سنوياً. القاعدة تحتاج امتلاك الصندوق نفسه لدى وسيط يسمح بأجزاء السهم.</p>
+      <p><strong>ليست أعلى ربحاً من الاحتفاظ الدائم.</strong> ميزتها أنها قلّلت أكبر هبوط إلى نحو الثلث، وهذا ما يسمح لأغلب الناس بالاستمرار.</p>
+      <p><strong>بعد نشر القاعدة فقط (2007 إلى 2026):</strong> ربحت 5.5% سنوياً، وأكبر هبوط 16%. الاحتفاظ دائماً ربح 6.9%، وأكبر هبوط له 49%.</p>
+      <p><strong>الحدود:</strong> النتائج من الماضي ولا تضمن المستقبل. الأسواق هي المعروضة على Deriv اليوم، وقد يكون في ذلك تجميل بسيط. الأرقام قبل الضرائب. بيتكوين وإيثيريوم يرفعان نتيجة الماضي كثيراً، ولذلك هما خارج الحساب الافتراضي.</p>
+      <p><strong>المصادر:</strong> القاعدة من <a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=962461" target="_blank" rel="noopener">بحث Faber</a>، وأسعار الماضي من Yahoo Finance، والأسعار الحية من Deriv.</p>
+    </section>
+  </section>
+
   <section class="view" id="view-hunt" hidden>
     <div class="section-title"><h2>مخطط الصيد</h2><p>صمّم خطة الصيد ثم احسب نتيجتها على كل لحظة دخول ممكنة في التاريخ: افتح صفقة في اتجاه الانفجار، وانتظر حتى K تك، واخرج عند الانفجار أو عند انتهاء المدة أو عند وقف الخسارة. بعدها محاكاة مونت كارلو لجلسة كاملة من الصفقات، مع حساب احتمال خسارة الميزانية.</p></div>
     <section class="card" id="patient">
